@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Spore 2" />
+<meta name="theme-color" content="#06141b" />
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+<title>Spore 2 — Cell Stage</title>
+<style>
+  :root{
+    --bg:#06141b; --bg2:#0a2530; --ink:#dff3ef; --dim:#7fa6a0;
+    --accent:#22d3a8; --accent2:#38bdf8; --danger:#f0556b; --dna:#7c5cff;
+    --panel:rgba(8,26,33,.86); --line:rgba(120,200,190,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    touch-action:none; -webkit-user-select:none; user-select:none;}
+  #game{position:fixed;inset:0;display:block;}
+  /* ---- HUD ---- */
+  #hud{position:fixed;inset:0;pointer-events:none;}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  #topbar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;
+    display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}
+  #stats{padding:8px 12px;min-width:148px;}
+  .bar{height:9px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px;}
+  .bar>i{display:block;height:100%;width:50%;border-radius:6px;transition:width .12s linear;}
+  #hpFill{background:linear-gradient(90deg,#f0556b,#ffae6b);}
+  #row1{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);}
+  #dnaWrap{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;}
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--dna);box-shadow:0 0 8px var(--dna);}
+  #evoWrap{flex:1;max-width:360px;padding:8px 12px;}
+  #evoTop{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);letter-spacing:.4px;text-transform:uppercase;}
+  #evoFill{background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;}
+  #mini{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+    width:120px;height:120px;border-radius:12px;opacity:.92;}
+  #btns{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+    display:flex;gap:8px;pointer-events:auto;}
+  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--line);background:var(--panel);
+    color:var(--ink);border-radius:12px;padding:11px 15px;font-size:14px;font-weight:600;
+    display:flex;align-items:center;gap:7px;}
+  .btn:active{transform:scale(.96);}
+  .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#03201a;border:none;
+    box-shadow:0 4px 18px rgba(34,211,168,.35);}
+  .btn.glow{animation:pulse 1.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{box-shadow:0 4px 18px rgba(34,211,168,.30);}50%{box-shadow:0 4px 26px rgba(34,211,168,.75);}}
+  #toast{position:absolute;top:calc(env(safe-area-inset-top,0px) + 78px);left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;gap:6px;align-items:center;}
+  .tmsg{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px;
+    font-size:13px;font-weight:600;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;}
+  .tmsg.show{opacity:1;transform:translateY(0);}
+  /* ---- Overlays ---- */
+  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 35%,rgba(10,40,50,.72),rgba(3,10,14,.92));
+    z-index:20;padding:18px;}
+  .overlay.on{display:flex;}
+  .card{max-width:440px;width:100%;text-align:center;padding:26px 22px;max-height:92vh;overflow:auto;}
+  .title{font-size:34px;font-weight:800;letter-spacing:.5px;margin:0 0 2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2),var(--dna));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 18px;line-height:1.45;}
+  .diet{display:flex;gap:10px;justify-content:center;margin:14px 0;}
+  .dietOpt{flex:1;cursor:pointer;border:2px solid var(--line);border-radius:14px;padding:12px 6px;transition:.15s;}
+  .dietOpt .ic{font-size:26px;}
+  .dietOpt .nm{font-weight:700;margin-top:4px;}
+  .dietOpt .ds{font-size:11px;color:var(--dim);margin-top:2px;}
+  .dietOpt.sel{border-color:var(--accent);background:rgba(34,211,168,.12);}
+  .big{font-size:17px;padding:14px 26px;margin-top:6px;}
+  .how{text-align:left;font-size:13px;color:var(--dim);line-height:1.7;margin:14px 0;
+    background:rgba(255,255,255,.03);border-radius:12px;padding:12px 16px;}
+  .how b{color:var(--ink);}
+  .statline{display:flex;justify-content:space-between;font-size:14px;padding:5px 2px;border-bottom:1px solid var(--line);}
+  .statline span:last-child{font-weight:700;color:var(--accent);}
+  /* ---- Editor ---- */
+  #editor .card{max-width:720px;}
+  #edBody{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start;}
+  #edCanvasWrap{position:relative;}
+  #edCanvas{border-radius:16px;background:radial-gradient(circle at 50% 50%,#0b2b35,#06151c);border:1px solid var(--line);touch-action:none;}
+  #edHint{font-size:12px;color:var(--dim);margin-top:8px;}
+  #parts{flex:1;min-width:240px;max-width:340px;text-align:left;}
+  .pcat{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);margin:10px 0 4px;}
+  .part{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;margin-bottom:6px;cursor:pointer;transition:.12s;background:rgba(255,255,255,.02);}
+  .part:active{transform:scale(.98);}
+  .part.sel{border-color:var(--accent2);background:rgba(56,189,248,.12);}
+  .part.owned{border-color:var(--accent);}
+  .part.cant{opacity:.42;cursor:not-allowed;}
+  .part .pic{font-size:20px;width:26px;text-align:center;}
+  .part .pinfo{flex:1;}
+  .part .pname{font-weight:700;font-size:14px;}
+  .part .pdesc{font-size:11px;color:var(--dim);}
+  .part .pcost{font-weight:700;font-size:13px;color:var(--dna);white-space:nowrap;}
+  #edFoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px;flex-wrap:wrap;}
+  #edDna{font-weight:800;font-size:16px;display:flex;align-items:center;gap:7px;}
+  .muted{color:var(--dim);font-size:12px;}
+  a.link{color:var(--accent2);}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="topbar">
+    <div id="stats" class="panel">
+      <div id="row1"><span id="sizeLbl">Size 1</span><div id="dnaWrap"><span class="dot"></span><span id="dnaLbl">0</span></div></div>
+      <div class="bar"><i id="hpFill"></i></div>
+    </div>
+    <div id="evoWrap" class="panel">
+      <div id="evoTop"><span id="epochLbl">Epoch I · Primordial Soup</span><span id="evoPct">0%</span></div>
+      <div class="bar"><i id="evoFill"></i></div>
+    </div>
+  </div>
+  <canvas id="mini" class="panel"></canvas>
+  <div id="btns">
+    <div id="evolveBtn" class="btn primary">🧬 Evolve</div>
+    <div id="pauseBtn" class="btn">⏸</div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<!-- Start -->
+<div id="start" class="overlay on">
+  <div class="card panel">
+    <h1 class="title">SPORE&nbsp;2</h1>
+    <p class="sub">Cell Stage — claw your way up the food chain of the primordial soup.</p>
+    <div class="diet" id="dietPick">
+      <div class="dietOpt sel" data-diet="herb"><div class="ic">🌿</div><div class="nm">Herbivore</div><div class="ds">Eats plant cells</div></div>
+      <div class="dietOpt" data-diet="carn"><div class="ic">🍖</div><div class="nm">Carnivore</div><div class="ds">Eats meat chunks</div></div>
+    </div>
+    <div class="how">
+      <b>Move</b> — point with the mouse / drag your finger.<br>
+      <b>Boost</b> — click / tap-hold / Space.<br>
+      <b>Eat</b> matching food &amp; smaller cells to grow and earn <b>DNA</b>.<br>
+      <b>Evolve</b> — spend DNA on parts: spikes to fight, flagella for speed, a jaw to widen your diet.<br>
+      Fill the evolution bar to grow a brain and crawl onto land.
+    </div>
+    <div class="btn primary big" id="playBtn">▶ Begin Life</div>
+    <div class="muted" style="margin-top:12px">Best so far: <span id="bestLbl">—</span></div>
+  </div>
+</div>
+
+<!-- Editor -->
+<div id="editor" class="overlay">
+  <div class="card panel">
+    <h2 class="title" style="font-size:24px">🧬 Evolution Lab</h2>
+    <p class="sub" style="margin-bottom:12px">Tap a body slot, then a part to attach it. Tap an owned slot to remove it (half refund).</p>
+    <div id="edBody">
+      <div id="edCanvasWrap">
+        <canvas id="edCanvas" width="300" height="300"></canvas>
+        <div id="edHint">Center = mouth · ring = part slots</div>
+      </div>
+      <div id="parts"></div>
+    </div>
+    <div id="edFoot">
+      <div id="edDna"><span class="dot"></span><span id="edDnaLbl">0</span> DNA</div>
+      <div class="btn primary" id="edDone">✓ Back to the Soup</div>
+    </div>
+  </div>
+</div>
+
+<!-- Death -->
+<div id="dead" class="overlay">
+  <div class="card panel">
+    <h2 class="title" style="font-size:28px;background:linear-gradient(90deg,#f0556b,#ffae6b);-webkit-background-clip:text;background-clip:text;color:transparent;">Consumed</h2>
+    <p class="sub" id="deadMsg">A bigger cell got the better of you.</p>
+    <div id="deadStats"></div>
+    <div class="btn primary big" id="retryBtn" style="margin-top:18px">↺ Evolve Again</div>
+  </div>
+</div>
+
+<!-- Win -->
+<div id="win" class="overlay">
+  <div class="card panel">
+    <h2 class="title" style="font-size:28px">🧠 A Brain!</h2>
+    <p class="sub">Your cell has grown a primitive nervous system. The tide pools beckon — the Creature Stage awaits a future evolution.</p>
+    <div id="winStats"></div>
+    <div class="btn primary big" id="contBtn" style="margin-top:18px">∞ Keep Swimming (Sandbox)</div>
+    <div class="btn" id="winRestart" style="margin-top:10px;display:inline-flex">↺ New Cell</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   SPORE 2 — Cell Stage.  Single-file canvas game.
+   Spine (dependency order): constants → utils → state → model → systems →
+   render → input → editor → loop → boot.  Model mutates state in update();
+   render() only reads.  Fixed-timestep accumulator drives the sim.
+   ========================================================================== */
+
+/* ---- 0. boilerplate: service worker + resume-reload (see local-webapp) ---- */
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+
+/* ============================ 1. CONSTANTS ================================= */
+const WORLD = 4200;                 // square world half-extent is WORLD (0..WORLD)
+const STEP = 1/60;                  // fixed sim step (s)
+const MAX_FOOD = 150;
+const MAX_CREATURES = 26;
+const EVO_TARGET = 360;             // total DNA earned to grow a brain (win)
+const SLOTS = 8;                    // angular part slots around the body
+
+// Part catalog. Each part is pure data; computeStats() reads it. dna=price.
+const PARTS = {
+  // mouths (center slot — defines diet). herb is free starter.
+  m_herb : {cat:'mouth', name:'Plant Mouth', icon:'🌿', dna:0,  diet:'herb', desc:'Eat plant cells'},
+  m_carn : {cat:'mouth', name:'Carnivore Jaw', icon:'🦷', dna:18, diet:'carn', desc:'Eat meat chunks; +bite damage', dmg:8},
+  m_omni : {cat:'mouth', name:'Omnivore Maw', icon:'👄', dna:48, diet:'omni', desc:'Eat anything', dmg:5},
+  // movement (ring slots)
+  flagel : {cat:'move',  name:'Flagellum', icon:'🪱', dna:12, speed:34,  desc:'+swim speed'},
+  cilia  : {cat:'move',  name:'Cilia', icon:'〰️', dna:26, speed:20, turn:2.4, desc:'+speed & agility'},
+  jet    : {cat:'move',  name:'Jet', icon:'🚀', dna:40, speed:14, boost:0.9, desc:'+speed & stronger boost'},
+  // offense (ring slots)
+  spike  : {cat:'attack',name:'Spike', icon:'📌', dna:16, dmg:14, desc:'Damage on contact'},
+  poison : {cat:'attack',name:'Poison Tip', icon:'☠️', dna:34, dmg:10, poison:18, desc:'Damage + lingering poison'},
+  shock  : {cat:'attack',name:'Electric Sac', icon:'⚡', dna:46, dmg:8, aoe:120, desc:'Zap nearby cells on boost'},
+  // defense (ring slots)
+  shell  : {cat:'defense',name:'Shell Plate', icon:'🛡️', dna:24, armor:0.4, hp:40, desc:'-incoming damage, +HP'},
+  cloak  : {cat:'defense',name:'Membrane', icon:'🫧', dna:20, hp:60, desc:'+max HP & regen'},
+};
+const PART_ORDER = ['m_herb','m_carn','m_omni','flagel','cilia','jet','spike','poison','shock','shell','cloak'];
+
+const COL = {
+  plant:'#5fe08a', meat:'#ff6b7d', dna:'#7c5cff',
+  player:'#36e0c8', playerCore:'#bafff2',
+};
+const EPOCHS = [   // unlocked by evolution progress; gate creature size & count
+  {name:'Epoch I · Primordial Soup', at:0.00, maxCre:7,  sizeMul:0.8},
+  {name:'Epoch II · The Bloom',      at:0.22, maxCre:12, sizeMul:1.05},
+  {name:'Epoch III · Predators',     at:0.48, maxCre:18, sizeMul:1.4},
+  {name:'Epoch IV · Apex Soup',      at:0.74, maxCre:24, sizeMul:1.9},
+];
+
+/* ============================ 2. UTILITIES ================================ */
+const TAU = Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist2=(ax,ay,bx,by)=>{const dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;};
+function angLerp(a,b,t){let d=((b-a+Math.PI)%TAU)-Math.PI;if(d< -Math.PI)d+=TAU;return a+d*t;}
+// seeded PRNG (mulberry32) — sim randomness is reproducible per run (§5)
+function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let RNG=mulberry32(1);
+const rnd=(a=1,b)=>b===undefined?RNG()*a:a+RNG()*(b-a);
+const rndi=(a,b)=>Math.floor(rnd(a,b+1));
+// stable identity-hash for presentation detail (no flicker, no storage) (§5)
+function hash2(i,salt){let h=(i*374761393+salt*668265263)>>>0;h=(h^h>>>13)*1274126177>>>0;return(h>>>0)/4294967296;}
+
+/* ============================ 3. STATE =================================== */
+// Persisted (settings + best) is tiny; the live game world is NOT persisted —
+// it regenerates from a seed each run (derivable data isn't stored, §3).
+const LS_KEY="spore-2_v1";
+const SAVE_DEFAULT={ v:1, best:{size:0,dna:0,kills:0,won:false}, diet:'herb', mute:false };
+function loadSave(){try{return Object.assign(structuredClone(SAVE_DEFAULT),JSON.parse(localStorage.getItem(LS_KEY))||{});}catch(e){return structuredClone(SAVE_DEFAULT);}}
+let TESTING=false;   // set during selfTest so it never writes a fake best score to real storage
+function persist(){if(TESTING)return;try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){/* storage blocked — keep playing in-memory */}}
+let saved=loadSave();
+
+// The one live state object. Everything in the world derives from this.
+let S=null;
+function newGame(diet){
+  const seed=(Date.now()&0x7fffffff)>>>0;   // run seed (allowed: not a replay/cache path)
+  RNG=mulberry32(seed);
+  const cx=WORLD/2, cy=WORLD/2;
+  S={
+    mode:'play', seed, time:0, paused:false,
+    cam:{x:cx,y:cy,zoom:1},
+    progress:0, epoch:0, dnaEarned:0,
+    player:{
+      x:cx,y:cy,vx:0,vy:0,ang:0,
+      mass:10,                         // grows with eating; radius derives from it
+      hp:100,maxHp:100,
+      dna:0,
+      mouth: diet==='carn'?'m_carn':'m_herb',
+      slots:new Array(SLOTS).fill(null),
+      boost:0, boostCd:0, hitCd:0, poison:0, poisonT:0, flash:0, shockFx:0,
+    },
+    food:[], creatures:[], particles:[],
+    stats:{eaten:0,kills:0,deaths:0},
+    target:{x:cx,y:cy}, boosting:false,
+  };
+  // carnivores can't eat the free plant mouth's food — give them a starter spike
+  if(diet==='carn') S.player.slots[0]='spike';
+  for(let i=0;i<MAX_FOOD*0.6;i++) spawnFood();
+  for(let i=0;i<6;i++) spawnCreature(true);
+  syncPlayer();
+}
+
+/* ============================ 4. DOMAIN MODEL ============================= */
+// radius derived from mass (area-ish growth so doubling mass ≈ ×1.4 radius)
+function radiusOf(mass){return 9+Math.sqrt(mass)*2.05;}
+// player derived stats from mouth + parts (pure; recomputed on any change)
+let PS={};   // cached player stats
+function computeStats(p){
+  const mouth=PARTS[p.mouth]||PARTS.m_herb;
+  let speed=150, turn=5.2, maxHp=100, dmg=0, armor=0, boost=1, poison=0, aoe=0, regen=4;
+  dmg+=mouth.dmg||0;
+  for(const k of p.slots){ if(!k)continue; const pt=PARTS[k]; if(!pt)continue;
+    speed+=pt.speed||0; turn+=pt.turn||0; maxHp+=pt.hp||0; dmg+=pt.dmg||0;
+    armor+=pt.armor||0; boost+=pt.boost||0; poison=Math.max(poison,pt.poison||0); aoe=Math.max(aoe,pt.aoe||0);
+    if(k==='cloak') regen+=4;
+  }
+  return {diet:mouth.diet, speed, turn, maxHp, dmg, armor:clamp(armor,0,0.75),
+          boost, poison, aoe, regen, hasAttack:dmg>0};
+}
+function syncPlayer(){const p=S.player;PS=computeStats(p);if(p.maxHp!==PS.maxHp){const r=p.hp/p.maxHp;p.maxHp=PS.maxHp;p.hp=clamp(r*PS.maxHp,1,PS.maxHp);}else p.maxHp=PS.maxHp;}
+function canEat(diet,foodType){return diet==='omni'||(diet==='herb'&&foodType==='plant')||(diet==='carn'&&foodType==='meat');}
+function curEpoch(){let e=0;for(let i=0;i<EPOCHS.length;i++)if(S.progress>=EPOCHS[i].at)e=i;return e;}
+
+/* ============================ 5. SYSTEMS ================================= */
+function spawnFood(type,x,y){
+  if(S.food.length>=MAX_FOOD)return;
+  if(!type)type=rnd()<0.62?'plant':'meat';
+  if(x===undefined){x=rnd(40,WORLD-40);y=rnd(40,WORLD-40);}
+  S.food.push({x,y,type,r:type==='meat'?5.5:4.5,
+    val:type==='meat'?3:2, dna:type==='meat'?2.4:1.6, t:hash2(S.food.length,7)*TAU});
+}
+function spawnCreature(initial){
+  const ep=EPOCHS[curEpoch()];
+  if(S.creatures.length>=Math.min(MAX_CREATURES,ep.maxCre))return;
+  const pr=radiusOf(S.player.mass);
+  // size relative to player so the world stays a coherent food chain
+  const roll=rnd();
+  let mass;
+  if(roll<0.5) mass=S.player.mass*rnd(0.35,0.9);       // prey
+  else if(roll<0.82) mass=S.player.mass*rnd(0.95,1.4); // peer
+  else mass=S.player.mass*rnd(1.5,2.6)*ep.sizeMul;     // predator
+  mass=clamp(mass,4,4200);
+  // spawn off-screen-ish from player
+  let x,y,tries=0;
+  do{x=rnd(60,WORLD-60);y=rnd(60,WORLD-60);tries++;}
+  while(dist2(x,y,S.player.x,S.player.y)<700*700 && tries<12);
+  const diet=rnd()<0.5?'herb':'carn';
+  const aggressive=mass>pr*1.05 && rnd()<0.7;
+  const spiked=rnd()<clamp(0.2+S.progress*0.6,0,0.85);
+  const hue=rndi(0,360);
+  S.creatures.push({
+    x,y,vx:0,vy:0,ang:rnd(0,TAU),mass,
+    hp:60+mass*4,maxHp:60+mass*4,
+    diet,aggressive,spiked,hue,
+    dmg:spiked?(8+mass*0.5):3, armor:spiked?0.2:0,
+    hitCd:0,flash:0,wander:rnd(0,TAU),wanderT:0,
+    poison:0,poisonT:0,
+    slots:buildCreatureLook(spiked,mass),
+  });
+}
+// give creatures a procedural part loadout purely for looks/threat-read
+function buildCreatureLook(spiked,mass){
+  const s=new Array(SLOTS).fill(null);
+  if(spiked){const n=rndi(2,4);for(let i=0;i<n;i++)s[rndi(0,SLOTS-1)]='spike';}
+  const fl=rndi(1,3);for(let i=0;i<fl;i++){let k=rndi(0,SLOTS-1);if(!s[k])s[k]='flagel';}
+  return s;
+}
+
+function addParticles(x,y,n,color,spd,life){
+  for(let i=0;i<n;i++){const a=rnd(0,TAU),s=rnd(spd*0.3,spd);
+    if(S.particles.length>240)break;
+    S.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:life||0.5,max:life||0.5,color,r:rnd(1.5,3.2)});}
+}
+
+function gainDna(p,amt){p.dna+=amt;S.dnaEarned+=amt;
+  S.progress=clamp(S.dnaEarned/EVO_TARGET,0,1);
+  const ne=curEpoch();
+  if(ne>S.epoch){S.epoch=ne;toast('🌊 '+EPOCHS[ne].name);for(let i=0;i<3;i++)spawnCreature();}
+}
+
+/* --- player update --- */
+function updatePlayer(){
+  const p=S.player, st=PS;
+  // steer toward target
+  const tx=S.target.x-p.x, ty=S.target.y-p.y;
+  const td=Math.hypot(tx,ty);
+  let speed=st.speed;
+  // boost
+  p.boostCd=Math.max(0,p.boostCd-STEP);
+  if(S.boosting && p.boostCd<=0){p.boost=0.42;p.boostCd=1.4;
+    if(st.aoe>0){shockZap(p);} addParticles(p.x,p.y,8,COL.player,160,0.4);}
+  if(p.boost>0){p.boost-=STEP; speed*= (1.9*st.boost);}
+  if(td>4){
+    const desX=(tx/td)*speed, desY=(ty/td)*speed;
+    const k=clamp(STEP*st.turn,0,1);
+    p.vx=lerp(p.vx,desX,k); p.vy=lerp(p.vy,desY,k);
+    p.ang=angLerp(p.ang,Math.atan2(ty,tx),clamp(STEP*st.turn*1.4,0,1));
+  } else {p.vx*=0.86;p.vy*=0.86;}
+  p.x=clamp(p.x+p.vx*STEP,12,WORLD-12);
+  p.y=clamp(p.y+p.vy*STEP,12,WORLD-12);
+  // regen + poison + flash decay
+  p.hp=clamp(p.hp+st.regen*STEP,0,p.maxHp);
+  if(p.poison>0){p.poisonT-=STEP;p.hp-=p.poison*STEP*0.25;if(p.poisonT<=0)p.poison=0;}
+  if(p.flash>0)p.flash-=STEP; if(p.hitCd>0)p.hitCd-=STEP; if(p.shockFx>0)p.shockFx-=STEP;
+  if(p.hp<=0) die();
+}
+function shockZap(p){
+  p.shockFx=0.35;
+  for(const c of S.creatures){
+    if(dist2(c.x,c.y,p.x,p.y)<PS.aoe*PS.aoe){damageCreature(c,PS.dmg*1.5,true);
+      const a=Math.atan2(c.y-p.y,c.x-p.x);c.vx+=Math.cos(a)*120;c.vy+=Math.sin(a)*120;}
+  }
+}
+
+/* --- creature AI + movement --- */
+function updateCreatures(){
+  const p=S.player, pr=radiusOf(p.mass);
+  for(let i=S.creatures.length-1;i>=0;i--){
+    const c=S.creatures[i];
+    const cr=radiusOf(c.mass);
+    const dpx=p.x-c.x, dpy=p.y-c.y, dp=Math.hypot(dpx,dpy)||1;
+    let tx,ty;
+    const playerBigger=pr>cr*1.12;
+    const canThreatenPlayer = (c.spiked||c.mass>pr*1.12);
+    if(dp<620 && playerBigger && !canThreatenPlayer){     // flee
+      tx=c.x-dpx; ty=c.y-dpy;
+    } else if(dp<560 && c.aggressive && cr>pr*0.88){       // hunt player
+      tx=p.x; ty=p.y;
+    } else {                                               // wander / seek food
+      c.wanderT-=STEP;
+      if(c.wanderT<=0){c.wander=rnd(0,TAU);c.wanderT=rnd(1.2,3.2);}
+      tx=c.x+Math.cos(c.wander)*200; ty=c.y+Math.sin(c.wander)*200;
+    }
+    const ax=tx-c.x, ay=ty-c.y, ad=Math.hypot(ax,ay)||1;
+    const spd=70+Math.min(80,c.mass*0.8);
+    c.vx=lerp(c.vx,(ax/ad)*spd,clamp(STEP*2.4,0,1));
+    c.vy=lerp(c.vy,(ay/ad)*spd,clamp(STEP*2.4,0,1));
+    c.x=clamp(c.x+c.vx*STEP,10,WORLD-10);
+    c.y=clamp(c.y+c.vy*STEP,10,WORLD-10);
+    c.ang=angLerp(c.ang,Math.atan2(c.vy,c.vx),0.2);
+    if(c.flash>0)c.flash-=STEP; if(c.hitCd>0)c.hitCd-=STEP;
+    if(c.poison>0){c.poisonT-=STEP;c.hp-=c.poison*STEP;if(c.poisonT<=0)c.poison=0;if(c.hp<=0){killCreature(i);continue;}}
+    // creature eats nearby food (visual ecology — they compete with you)
+    if(hash2(i,(S.time*2)|0)<0.04){
+      for(let f=S.food.length-1;f>=0;f--){const fo=S.food[f];
+        if(dist2(fo.x,fo.y,c.x,c.y)<(cr+fo.r)*(cr+fo.r)){S.food.splice(f,1);c.mass=Math.min(c.mass+0.4,4200);break;}}
+    }
+  }
+  // keep population/food topped up
+  if(S.food.length<MAX_FOOD && hash2((S.time*60)|0,3)<0.35) spawnFood();
+  const ep=EPOCHS[curEpoch()];
+  if(S.creatures.length<ep.maxCre && hash2((S.time*60)|0,9)<0.02) spawnCreature();
+}
+
+/* --- collisions: eating food + creature combat --- */
+function damageCreature(c,dmg,fromShock){
+  const real=dmg*(1-(c.armor||0));
+  c.hp-=real; c.flash=0.18;
+  if(PS.poison>0 && !fromShock){c.poison=PS.poison;c.poisonT=2.5;}
+  addParticles(c.x,c.y,5,COL.meat,90,0.45);
+}
+function killCreature(i){
+  const c=S.creatures[i]; if(!c)return;
+  const cr=radiusOf(c.mass);
+  // drop meat chunks (causal: meat in the world is from real deaths, §4)
+  const chunks=clamp(Math.round(cr/6),2,8);
+  for(let k=0;k<chunks;k++){const a=rnd(0,TAU),d=rnd(0,cr);
+    if(S.food.length<MAX_FOOD)S.food.push({x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d,type:'meat',r:5.5,val:3,dna:2.4,t:rnd(0,TAU)});}
+  addParticles(c.x,c.y,14,COL.meat,140,0.6);
+  S.stats.kills++;
+  S.creatures.splice(i,1);
+  toast('☠️ Cell devoured');
+}
+function collisions(){
+  const p=S.player, pr=radiusOf(p.mass);
+  // ---- food ----
+  for(let i=S.food.length-1;i>=0;i--){const f=S.food[i];
+    const rr=(pr+f.r); if(dist2(f.x,f.y,p.x,p.y)<rr*rr){
+      if(canEat(PS.diet,f.type)){
+        p.mass=Math.min(p.mass+f.val,4200);
+        gainDna(p,f.dna); S.stats.eaten++;
+        p.hp=clamp(p.hp+2,0,p.maxHp);
+        addParticles(f.x,f.y,5,f.type==='meat'?COL.meat:COL.plant,70,0.4);
+        addParticles(f.x,f.y,2,COL.dna,60,0.5);
+        S.food.splice(i,1);
+        if(S.dnaEarned>=EVO_TARGET) win();
+      }
+    }
+  }
+  // ---- creatures ----
+  for(let i=S.creatures.length-1;i>=0;i--){const c=S.creatures[i];
+    const cr=radiusOf(c.mass), rr=pr+cr;
+    if(dist2(c.x,c.y,p.x,p.y)>=rr*rr)continue;
+    // overlap — resolve a little so they don't stack
+    const a=Math.atan2(p.y-c.y,p.x-c.x);
+    p.vx+=Math.cos(a)*14; p.vy+=Math.sin(a)*14;
+    c.vx-=Math.cos(a)*14; c.vy-=Math.sin(a)*14;
+    // damage exchange, rate-limited per side
+    // SIMPLIFICATION: contact damage isn't direction-checked — any attack part
+    // hurts on touch (keeps melee readable on a phone). Named per §9.
+    if(PS.hasAttack && p.hitCd<=0){ damageCreature(c,PS.dmg); p.hitCd=0.45; }
+    const cThreat=c.spiked||c.mass>pr*1.12;
+    if(cThreat && c.hitCd<=0){
+      const real=c.dmg*(1-PS.armor); p.hp-=real; p.flash=0.2; p.hitCd=0.45; c.hitCd=0.45;
+      if(c.poison){} addParticles(p.x,p.y,5,COL.meat,90,0.4);
+      if(p.hp<=0){die();return;}
+    }
+    if(c.hp<=0){ killCreature(i); continue; }
+    // engulf: if you're much bigger and it's already weak, swallow whole
+    if(pr>cr*1.5 && c.hp<c.maxHp*0.5 && PS.diet!=='herb'){ killCreature(i); }
+  }
+}
+
+function updateParticles(){
+  for(let i=S.particles.length-1;i>=0;i--){const q=S.particles[i];
+    q.life-=STEP; if(q.life<=0){S.particles.splice(i,1);continue;}
+    q.x+=q.vx*STEP; q.y+=q.vy*STEP; q.vx*=0.92; q.vy*=0.92;}
+}
+
+/* --- the master update (model) --- */
+function update(){
+  S.time+=STEP;
+  updatePlayer();
+  if(S.mode!=='play')return;          // die()/win() may flip mode mid-step
+  updateCreatures();
+  collisions();
+  updateParticles();
+  // camera follows player, zooms out gently as you grow
+  const p=S.player, targZoom=clamp(1.15-radiusOf(p.mass)*0.006,0.6,1.1);
+  S.cam.zoom=lerp(S.cam.zoom,targZoom,0.04);
+  S.cam.x=lerp(S.cam.x,p.x,0.12); S.cam.y=lerp(S.cam.y,p.y,0.12);
+}
+
+function die(){
+  if(S.mode!=='play')return;
+  S.mode='dead'; S.stats.deaths++;
+  addParticles(S.player.x,S.player.y,26,COL.player,180,0.8);
+  recordBest();
+  showDeath();
+}
+function win(){
+  if(S.mode!=='play')return;
+  S.mode='win'; saved.best.won=true; recordBest();
+  showWin();
+}
+function recordBest(){
+  const sz=Math.round(radiusOf(S.player.mass));
+  if(sz>saved.best.size)saved.best.size=sz;
+  if(Math.round(S.dnaEarned)>saved.best.dna)saved.best.dna=Math.round(S.dnaEarned);
+  if(S.stats.kills>saved.best.kills)saved.best.kills=S.stats.kills;
+  persist();
+}
+
+/* ============================ 6. RENDER ================================== */
+const cv=document.getElementById('game'), ctx=cv.getContext('2d');
+let VW=0,VH=0,DPR=1;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=window.innerWidth;VH=window.innerHeight;
+  cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
+window.addEventListener('resize',resize);
+
+function worldToScreen(x,y){const z=S.cam.zoom;return[(x-S.cam.x)*z+VW/2,(y-S.cam.y)*z+VH/2];}
+
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  // soup background
+  const g=ctx.createLinearGradient(0,0,0,VH);g.addColorStop(0,'#06141b');g.addColorStop(1,'#041019');
+  ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
+  if(!S)return;
+  const z=S.cam.zoom;
+  // parallax floating motes (identity-hashed → stable, no per-frame alloc) §5
+  ctx.save();
+  for(let i=0;i<70;i++){const hx=hash2(i,11),hy=hash2(i,12);
+    let wx=hx*WORLD, wy=hy*WORLD;
+    let sx=((wx-S.cam.x)*z*0.5+VW/2), sy=((wy-S.cam.y)*z*0.5+VH/2);
+    sx=((sx%VW)+VW)%VW; sy=((sy%VH)+VH)%VH;
+    ctx.globalAlpha=0.04+hx*0.05; ctx.fillStyle='#9fefe0';
+    ctx.beginPath();ctx.arc(sx,sy,1+hy*2,0,TAU);ctx.fill();}
+  ctx.restore();
+  // world bounds vignette
+  drawBounds();
+  // cull window
+  const margin=80/z;
+  const vx0=S.cam.x-VW/2/z-margin, vx1=S.cam.x+VW/2/z+margin;
+  const vy0=S.cam.y-VH/2/z-margin, vy1=S.cam.y+VH/2/z+margin;
+  // food
+  for(const f of S.food){ if(f.x<vx0||f.x>vx1||f.y<vy0||f.y>vy1)continue;
+    const[sx,sy]=worldToScreen(f.x,f.y);
+    const wob=Math.sin(S.time*3+f.t)*1.2;
+    ctx.fillStyle=f.type==='meat'?COL.meat:COL.plant;
+    ctx.globalAlpha=0.95;
+    ctx.beginPath();ctx.arc(sx,sy,(f.r+wob)*z,0,TAU);ctx.fill();
+    ctx.globalAlpha=0.25;ctx.beginPath();ctx.arc(sx,sy,(f.r+3)*z,0,TAU);ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  // creatures
+  for(const c of S.creatures){ if(c.x<vx0||c.x>vx1||c.y<vy0||c.y>vy1)continue;
+    drawCell(c.x,c.y,radiusOf(c.mass),c.ang,`hsl(${c.hue},65%,55%)`,`hsl(${c.hue},80%,80%)`,c.slots,c.flash,c.mouth,false,c);
+  }
+  // particles
+  for(const q of S.particles){const[sx,sy]=worldToScreen(q.x,q.y);
+    ctx.globalAlpha=clamp(q.life/q.max,0,1);ctx.fillStyle=q.color;
+    ctx.beginPath();ctx.arc(sx,sy,q.r*z,0,TAU);ctx.fill();}
+  ctx.globalAlpha=1;
+  // player on top
+  const p=S.player;
+  if(p.shockFx>0){const[sx,sy]=worldToScreen(p.x,p.y);
+    ctx.strokeStyle='rgba(124,200,255,'+(p.shockFx*1.6)+')';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(sx,sy,PS.aoe*z*(1-p.shockFx*1.5+0.5),0,TAU);ctx.stroke();}
+  drawCell(p.x,p.y,radiusOf(p.mass),p.ang,COL.player,COL.playerCore,p.slots,p.flash,p.mouth,true,p);
+  updateHUD();
+  drawMini();
+}
+
+function drawBounds(){
+  const z=S.cam.zoom;
+  const[x0,y0]=worldToScreen(0,0),[x1,y1]=worldToScreen(WORLD,WORLD);
+  ctx.strokeStyle='rgba(120,200,190,.16)';ctx.lineWidth=2;
+  ctx.strokeRect(x0,y0,(x1-x0),(y1-y0));
+}
+
+// draw an organic cell with parts oriented to `ang`
+function drawCell(wx,wy,r,ang,col,core,slots,flash,mouth,isPlayer,ent){
+  const z=S.cam.zoom;const[sx,sy]=worldToScreen(wx,wy);const R=r*z;
+  ctx.save();ctx.translate(sx,sy);ctx.rotate(ang);
+  // parts behind body (flagella/cilia tails)
+  if(slots){for(let i=0;i<slots.length;i++){const k=slots[i];if(!k)continue;
+    const a=(i/SLOTS)*TAU; drawPart(k,a,R,col,'back');}}
+  // membrane
+  const wob=isPlayer?0:Math.sin(S.time*2.5+wx)*0.06;
+  ctx.beginPath();
+  for(let a=0;a<TAU;a+=TAU/18){const rr=R*(1+Math.sin(a*3+S.time*1.5+wx)*0.04+wob);
+    const px=Math.cos(a)*rr,py=Math.sin(a)*rr; a===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
+  ctx.closePath();
+  const grd=ctx.createRadialGradient(0,0,R*0.2,0,0,R);
+  grd.addColorStop(0,flash>0?'#ffffff':core);grd.addColorStop(0.6,col);grd.addColorStop(1,col+'00');
+  ctx.fillStyle=flash>0?'#ffd0d0':grd;ctx.globalAlpha=0.92;ctx.fill();
+  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=core;ctx.stroke();
+  // nucleus
+  ctx.beginPath();ctx.arc(R*0.1,0,R*0.32,0,TAU);ctx.fillStyle=core;ctx.globalAlpha=0.55;ctx.fill();ctx.globalAlpha=1;
+  // mouth (front)
+  drawMouth(mouth,R);
+  // parts in front (spikes/shell)
+  if(slots){for(let i=0;i<slots.length;i++){const k=slots[i];if(!k)continue;
+    const a=(i/SLOTS)*TAU; drawPart(k,a,R,col,'front');}}
+  ctx.restore();
+  // hp bar for hurt creatures
+  if(!isPlayer&&ent&&ent.hp<ent.maxHp*0.98){const w=R*1.6;
+    ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(sx-w/2,sy-R-9,w,4);
+    ctx.fillStyle=ent.hp>ent.maxHp*0.4?'#5fe08a':'#f0556b';
+    ctx.fillRect(sx-w/2,sy-R-9,w*clamp(ent.hp/ent.maxHp,0,1),4);}
+}
+function drawMouth(mouth,R){
+  const m=PARTS[mouth]; if(!m)return;
+  ctx.save();ctx.translate(R*0.7,0);
+  if(m.diet==='carn'||m.diet==='omni'){ctx.fillStyle='#3a0d12';
+    ctx.beginPath();ctx.arc(0,0,R*0.26,-0.9,0.9);ctx.lineTo(0,0);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();}
+  else{ctx.strokeStyle='#0a3a1c';ctx.lineWidth=R*0.12;ctx.beginPath();ctx.arc(0,0,R*0.22,-0.7,0.7);ctx.stroke();}
+  ctx.restore();
+}
+function drawPart(k,a,R,col,layer){
+  const pt=PARTS[k];if(!pt)return;
+  ctx.save();ctx.rotate(a);ctx.translate(R*0.96,0);
+  if(pt.cat==='move'&&layer==='back'){
+    const t=Math.sin(S.time*9+a*3)*0.5;
+    ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(R*0.4,t*R*0.4,R*0.85,t*R*0.7);ctx.stroke();
+    if(k==='cilia'){for(let j=-1;j<2;j+=2){ctx.beginPath();ctx.moveTo(0,j*3);ctx.lineTo(R*0.4,j*3+t*4);ctx.stroke();}}
+  }
+  if(pt.cat==='attack'&&layer==='front'){
+    if(k==='spike'||k==='poison'){ctx.fillStyle=k==='poison'?'#b06bff':'#e9f5f2';
+      ctx.beginPath();ctx.moveTo(0,-3.5);ctx.lineTo(R*0.55,0);ctx.lineTo(0,3.5);ctx.fill();}
+    else if(k==='shock'){ctx.fillStyle='#7cc8ff';ctx.beginPath();
+      ctx.moveTo(0,-3);ctx.lineTo(R*0.3,-1);ctx.lineTo(R*0.15,0);ctx.lineTo(R*0.4,3);ctx.lineTo(0,1);ctx.fill();}
+  }
+  if(pt.cat==='defense'&&layer==='front'){ctx.fillStyle=k==='shell'?'rgba(180,220,255,.6)':'rgba(255,255,255,.25)';
+    ctx.beginPath();ctx.arc(-R*0.1,0,R*0.32,-1.1,1.1);ctx.fill();}
+  ctx.restore();
+}
+
+/* ---- HUD (DOM) ---- */
+const el=id=>document.getElementById(id);
+function updateHUD(){
+  const p=S.player;
+  el('hpFill').style.width=clamp(p.hp/p.maxHp*100,0,100)+'%';
+  el('sizeLbl').textContent='Size '+Math.round(radiusOf(p.mass));
+  el('dnaLbl').textContent=Math.round(p.dna);
+  el('evoFill').style.width=(S.progress*100)+'%';
+  el('evoPct').textContent=Math.round(S.progress*100)+'%';
+  el('epochLbl').textContent=EPOCHS[curEpoch()].name;
+  el('evolveBtn').classList.toggle('glow',p.dna>=12);
+}
+const mini=el('mini'),mctx=mini.getContext('2d');
+function drawMini(){
+  mini.width=120;mini.height=120;mctx.clearRect(0,0,120,120);
+  const sc=120/WORLD;
+  mctx.fillStyle='rgba(95,224,138,.5)';
+  for(const f of S.food)if(f.type==='plant'){mctx.fillRect(f.x*sc,f.y*sc,1,1);}
+  for(const c of S.creatures){const pr=radiusOf(S.player.mass),cr=radiusOf(c.mass);
+    mctx.fillStyle=cr>pr*1.12?'#f0556b':'#ffd86b';mctx.fillRect(c.x*sc-1,c.y*sc-1,3,3);}
+  const p=S.player;mctx.fillStyle='#36e0c8';
+  mctx.beginPath();mctx.arc(p.x*sc,p.y*sc,3,0,TAU);mctx.fill();
+}
+
+/* ---- toasts ---- */
+let toasts=[];
+function toast(msg){
+  const d=document.createElement('div');d.className='tmsg';d.textContent=msg;
+  el('toast').appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));
+  setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},1800);
+}
+
+/* ============================ 7. INPUT =================================== */
+let pointerActive=false;
+function setTargetFromClient(cx,cy){
+  if(!S)return;const z=S.cam.zoom;
+  S.target.x=clamp((cx-VW/2)/z+S.cam.x,0,WORLD);
+  S.target.y=clamp((cy-VH/2)/z+S.cam.y,0,WORLD);
+}
+cv.addEventListener('mousemove',e=>{setTargetFromClient(e.clientX,e.clientY);});
+cv.addEventListener('mousedown',e=>{if(!S)return;S.boosting=true;setTargetFromClient(e.clientX,e.clientY);});
+window.addEventListener('mouseup',()=>{if(S)S.boosting=false;});
+cv.addEventListener('touchstart',e=>{if(!S)return;e.preventDefault();const t=e.touches[0];setTargetFromClient(t.clientX,t.clientY);S.boosting=true;pointerActive=true;},{passive:false});
+cv.addEventListener('touchmove',e=>{if(!S)return;e.preventDefault();const t=e.touches[0];setTargetFromClient(t.clientX,t.clientY);},{passive:false});
+cv.addEventListener('touchend',e=>{if(!S)return;e.preventDefault();S.boosting=false;pointerActive=false;},{passive:false});
+window.addEventListener('keydown',e=>{
+  if(e.key==='e'||e.key==='E')toggleEditor();
+  if(e.key==='p'||e.key==='P'||e.key==='Escape')togglePause();
+  if(!S)return;                                        // ignore game keys on the menu (S null)
+  if(e.code==='Space'){S.boosting=true;e.preventDefault();}
+  // WASD steer relative to player
+  if('wasd'.includes(e.key.toLowerCase())){const p=S.player,d=200;
+    if(e.key==='w')S.target={x:p.x,y:p.y-d};if(e.key==='s')S.target={x:p.x,y:p.y+d};
+    if(e.key==='a')S.target={x:p.x-d,y:p.y};if(e.key==='d')S.target={x:p.x+d,y:p.y};}
+});
+window.addEventListener('keyup',e=>{if(S&&e.code==='Space')S.boosting=false;});
+
+/* ============================ 8. EDITOR ================================== */
+const edcv=el('edCanvas'),edctx=edcv.getContext('2d');
+let edSelSlot=-1, edSelMouth=false;
+function openEditor(){
+  if(!S||S.mode!=='play')return;
+  S.paused=true; el('editor').classList.add('on'); edSelSlot=-1; edSelMouth=false;
+  buildPartList(); drawEditor();
+}
+function closeEditor(){el('editor').classList.remove('on');if(S)S.paused=false;}
+function toggleEditor(){el('editor').classList.contains('on')?closeEditor():openEditor();}
+
+function buildPartList(){
+  const host=el('parts');host.innerHTML='';
+  const cats=[['mouth','Mouth (defines diet)'],['move','Movement'],['attack','Offense'],['defense','Defense']];
+  for(const[cat,label]of cats){
+    const h=document.createElement('div');h.className='pcat';h.textContent=label;host.appendChild(h);
+    for(const key of PART_ORDER){const pt=PARTS[key];if(pt.cat!==cat)continue;
+      const owned = cat==='mouth' ? S.player.mouth===key : S.player.slots.includes(key);
+      const afford = S.player.dna>=pt.dna;
+      const row=document.createElement('div');
+      row.className='part'+(owned&&cat==='mouth'?' owned':'')+(!afford&&!owned?' cant':'');
+      row.innerHTML=`<div class="pic">${pt.icon}</div><div class="pinfo"><div class="pname">${pt.name}</div><div class="pdesc">${pt.desc}</div></div><div class="pcost">${pt.dna===0?'free':pt.dna+' DNA'}</div>`;
+      row.onclick=()=>pickPart(key);
+      host.appendChild(row);
+    }
+  }
+  el('edDnaLbl').textContent=Math.round(S.player.dna);
+}
+function pickPart(key){
+  const pt=PARTS[key],p=S.player;
+  if(pt.cat==='mouth'){
+    if(p.mouth===key)return;
+    if(p.dna<pt.dna){toast('Need '+pt.dna+' DNA');return;}
+    p.dna-=pt.dna; p.mouth=key; syncPlayer(); buildPartList(); drawEditor();
+    toast('🧬 '+pt.name); return;
+  }
+  // non-mouth: needs a selected slot
+  if(edSelSlot<0){toast('Tap a body slot first');return;}
+  if(p.dna<pt.dna){toast('Need '+pt.dna+' DNA');return;}
+  p.dna-=pt.dna; p.slots[edSelSlot]=key; syncPlayer();
+  edSelSlot=-1; buildPartList(); drawEditor(); toast('🧬 '+pt.name+' attached');
+}
+function drawEditor(){
+  const W=300,cx=W/2,cy=W/2,R=72;
+  edctx.clearRect(0,0,W,W);
+  // body
+  edctx.save();edctx.translate(cx,cy);
+  drawEditorCell(R);
+  edctx.restore();
+  // slots
+  for(let i=0;i<SLOTS;i++){const a=(i/SLOTS)*TAU;const x=cx+Math.cos(a)*R*1.18,y=cy+Math.sin(a)*R*1.18;
+    const occ=S.player.slots[i];
+    edctx.beginPath();edctx.arc(x,y,13,0,TAU);
+    edctx.fillStyle=i===edSelSlot?'rgba(56,189,248,.9)':occ?'rgba(34,211,168,.85)':'rgba(255,255,255,.12)';
+    edctx.fill();edctx.lineWidth=2;edctx.strokeStyle=i===edSelSlot?'#7cc8ff':'rgba(255,255,255,.4)';edctx.stroke();
+    if(occ){edctx.fillStyle='#03201a';edctx.font='13px system-ui';edctx.textAlign='center';edctx.textBaseline='middle';
+      edctx.fillText(PARTS[occ].icon,x,y);}
+    else{edctx.fillStyle='rgba(255,255,255,.5)';edctx.font='16px system-ui';edctx.textAlign='center';edctx.textBaseline='middle';edctx.fillText('+',x,y);}
+  }
+}
+function drawEditorCell(R){
+  const p=S.player;
+  edctx.save();
+  for(let i=0;i<p.slots.length;i++){const k=p.slots[i];if(!k)continue;const a=(i/SLOTS)*TAU;
+    edctx.save();edctx.rotate(a);edctx.translate(R,0);
+    if(PARTS[k].cat==='attack'){edctx.fillStyle='#e9f5f2';edctx.beginPath();edctx.moveTo(0,-4);edctx.lineTo(20,0);edctx.lineTo(0,4);edctx.fill();}
+    if(PARTS[k].cat==='move'){edctx.strokeStyle=COL.player;edctx.lineWidth=2.5;edctx.beginPath();edctx.moveTo(0,0);edctx.lineTo(22,6);edctx.stroke();}
+    if(PARTS[k].cat==='defense'){edctx.fillStyle='rgba(180,220,255,.5)';edctx.beginPath();edctx.arc(-6,0,14,-1.1,1.1);edctx.fill();}
+    edctx.restore();}
+  edctx.restore();
+  const grd=edctx.createRadialGradient(0,0,R*0.2,0,0,R);grd.addColorStop(0,COL.playerCore);grd.addColorStop(1,COL.player);
+  edctx.beginPath();edctx.arc(0,0,R,0,TAU);edctx.fillStyle=grd;edctx.fill();
+  edctx.lineWidth=2.5;edctx.strokeStyle=COL.playerCore;edctx.stroke();
+  edctx.beginPath();edctx.arc(R*0.1,0,R*0.32,0,TAU);edctx.fillStyle=COL.playerCore;edctx.globalAlpha=0.5;edctx.fill();edctx.globalAlpha=1;
+  // mouth indicator (front = +x)
+  const m=PARTS[p.mouth];edctx.save();edctx.translate(R*0.7,0);
+  if(m.diet==='carn'||m.diet==='omni'){edctx.fillStyle='#3a0d12';edctx.beginPath();edctx.arc(0,0,R*0.26,-0.9,0.9);edctx.lineTo(0,0);edctx.fill();}
+  else{edctx.strokeStyle='#0a3a1c';edctx.lineWidth=R*0.12;edctx.beginPath();edctx.arc(0,0,R*0.22,-0.7,0.7);edctx.stroke();}
+  edctx.restore();
+}
+// click a slot in the editor canvas
+function edPick(cx,cy){
+  const rect=edcv.getBoundingClientRect();const sc=300/rect.width;
+  const x=(cx-rect.left)*sc, y=(cy-rect.top)*sc, W=300,c=W/2,R=72;
+  // mouth (center)
+  if(dist2(x,y,c,c)<(R*0.6)*(R*0.6)){edSelSlot=-1;toast('Pick a mouth from the list');drawEditor();return;}
+  for(let i=0;i<SLOTS;i++){const a=(i/SLOTS)*TAU;const sx=c+Math.cos(a)*R*1.18,sy=c+Math.sin(a)*R*1.18;
+    if(dist2(x,y,sx,sy)<16*16){
+      if(S.player.slots[i]){ // remove with half refund
+        const ref=Math.round((PARTS[S.player.slots[i]].dna||0)*0.5);S.player.dna+=ref;S.player.slots[i]=null;syncPlayer();
+        toast(ref>0?('Removed · +'+ref+' DNA'):'Removed');edSelSlot=-1;buildPartList();
+      } else {edSelSlot=(edSelSlot===i?-1:i);}
+      drawEditor();return;
+    }
+  }
+  edSelSlot=-1;drawEditor();
+}
+edcv.addEventListener('mousedown',e=>edPick(e.clientX,e.clientY));
+edcv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.touches[0];edPick(t.clientX,t.clientY);},{passive:false});
+
+/* ============================ 9. MENUS / WIRING ========================== */
+let startDiet='herb';
+document.querySelectorAll('#dietPick .dietOpt').forEach(o=>o.onclick=()=>{
+  document.querySelectorAll('#dietPick .dietOpt').forEach(x=>x.classList.remove('sel'));
+  o.classList.add('sel');startDiet=o.dataset.diet;});
+el('playBtn').onclick=()=>{saved.diet=startDiet;persist();newGame(startDiet);el('start').classList.remove('on');};
+el('evolveBtn').onclick=openEditor;
+el('edDone').onclick=closeEditor;
+el('pauseBtn').onclick=togglePause;
+el('retryBtn').onclick=()=>{el('dead').classList.remove('on');newGame(saved.diet);};
+el('contBtn').onclick=()=>{el('win').classList.remove('on');if(S)S.mode='play';};
+el('winRestart').onclick=()=>{el('win').classList.remove('on');newGame(saved.diet);};
+
+function togglePause(){if(!S||S.mode!=='play')return;S.paused=!S.paused;
+  if(S.paused){if(!el('editor').classList.contains('on'))toast('⏸ Paused');}}
+function showDeath(){
+  el('deadStats').innerHTML=statRows([
+    ['Final size',Math.round(radiusOf(S.player.mass))],
+    ['DNA earned',Math.round(S.dnaEarned)],
+    ['Cells devoured',S.stats.kills],
+    ['Evolution',Math.round(S.progress*100)+'%'],
+  ]);
+  el('dead').classList.add('on');
+}
+function showWin(){
+  el('winStats').innerHTML=statRows([
+    ['Final size',Math.round(radiusOf(S.player.mass))],
+    ['DNA earned',Math.round(S.dnaEarned)],
+    ['Cells devoured',S.stats.kills],
+  ]);
+  el('win').classList.add('on');
+}
+function statRows(rows){return rows.map(r=>`<div class="statline"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');}
+function refreshBest(){const b=saved.best;
+  el('bestLbl').textContent=b.size>0?`size ${b.size} · ${b.dna} DNA${b.won?' · 🧠':''}`:'—';}
+
+/* ============================ 10. MAIN LOOP ============================== */
+// fixed-timestep accumulator: deterministic sim, dt clamped, catch-up capped (§2)
+let lastT=0, acc=0;
+function frame(ts){
+  requestAnimationFrame(frame);                       // re-arm first (§2)
+  if(!lastT)lastT=ts;
+  let dt=(ts-lastT)/1000; lastT=ts;
+  if(dt>0.25)dt=0.25;                                  // backgrounded tab → huge dt
+  if(S && S.mode!=='dead'){
+    if(!S.paused){
+      acc+=dt;
+      let n=0;
+      while(acc>=STEP && n<8){update();acc-=STEP;n++;} // cap catch-up
+      if(acc>STEP*8)acc=0;                             // hopelessly behind → drop
+    } else acc=0;
+  }
+  if(S) render();
+}
+
+/* ============================ 11. SELF-TEST ============================= */
+// zero-dependency smoke test of the model's happy path; ?test in URL runs it (§11)
+function selfTest(){
+  TESTING=true;
+  let fails=0; const check=(c,n)=>{console.log((c?'PASS':'FAIL')+': '+n);if(!c)fails++;};
+  newGame('herb');
+  const p=S.player;
+  check(PS.diet==='herb','herbivore starts as herbivore');
+  check(radiusOf(10)>0,'radius positive');
+  // eating a plant grows mass + dna for herbivore
+  const m0=p.mass,d0=S.dnaEarned;
+  S.food=[{x:p.x,y:p.y,type:'plant',r:4.5,val:2,dna:1.6,t:0}];
+  collisions();
+  check(p.mass>m0,'herbivore eats plant → mass up');
+  check(S.dnaEarned>d0,'eating yields DNA');
+  // herbivore cannot eat meat
+  const m1=p.mass;S.food=[{x:p.x,y:p.y,type:'meat',r:5.5,val:3,dna:2.4,t:0}];collisions();
+  check(p.mass===m1,'herbivore ignores meat');
+  // buying a carnivore jaw flips diet
+  p.dna=100;pickPart('m_carn');check(PS.diet==='carn','jaw → carnivore');
+  // attack part deals damage to a creature
+  syncPlayer();p.slots[0]='spike';syncPlayer();
+  const c={x:p.x+5,y:p.y,vx:0,vy:0,ang:0,mass:6,hp:50,maxHp:50,diet:'herb',aggressive:false,spiked:false,hue:1,dmg:3,armor:0,hitCd:0,flash:0,wander:0,wanderT:0,poison:0,poisonT:0,slots:[]};
+  S.creatures=[c];p.hitCd=0;collisions();
+  check(c.hp<50,'spike damages creature on contact');
+  // killing drops meat
+  c.hp=-1;const f0=S.food.length;killCreature(0);check(S.food.length>f0,'death drops meat chunks');
+  // progress + win threshold
+  S.dnaEarned=EVO_TARGET; S.food=[{x:p.x,y:p.y,type:'meat',r:5.5,val:3,dna:2.4,t:0}];collisions();
+  check(S.mode==='win'||S.progress>=1,'hitting EVO_TARGET wins');
+  console.log(fails?('SELF-TEST FAILED ('+fails+')'):'SELF-TEST PASSED');
+  TESTING=false; S=null;          // leave no test game running; menu state restored
+  return fails;
+}
+
+/* ============================ 12. BOOT ================================== */
+function boot(){
+  resize(); refreshBest();
+  if(location.search.indexOf('test')>=0){ if(selfTest()===0)document.title='✓ tests pass'; }
+  // a neutral first frame even before play (valid first frame, §6)
+  S=null;
+  requestAnimationFrame(frame);
+}
+try{ boot(); }catch(e){ document.body.innerHTML='<div style="padding:40px;color:#dff3ef;font-family:system-ui">Spore 2 failed to start: '+e.message+'</div>'; }
+</script>
+<!-- resume-reload: silently reload to newest deploy on app resume (local-webapp) -->
+<script>
+(function(){
+  var BUILD="20260613232926";
+  if(BUILD.indexOf("APP_BUILD")>-1) return;
+  var busy=false;
+  function check(){
+    if(busy||document.visibilityState!=="visible"||!navigator.onLine) return;
+    busy=true;
+    fetch("./?_au="+Date.now(),{cache:"no-store"})
+      .then(function(r){ return r.ok? r.text():null; })
+      .then(function(t){
+        if(t){ var m=t.match(/var BUILD="([^"]+)"/);
+          if(m && m[1]!==BUILD && m[1].indexOf("APP_BUILD")<0){ location.reload(); return; } }
+        busy=false;
+      })
+      .catch(function(){ busy=false; });
+  }
+  document.addEventListener("visibilitychange",check);
+  window.addEventListener("pageshow",check);
+  window.addEventListener("focus",check);
+})();
+</script>
+</body>
+</html>
