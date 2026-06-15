@@ -1,950 +1,1713 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="Spore 2" />
-<meta name="theme-color" content="#06141b" />
-<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
-<title>Spore 2 — Cell Stage</title>
-<style>
-  :root{
-    --bg:#06141b; --bg2:#0a2530; --ink:#dff3ef; --dim:#7fa6a0;
-    --accent:#22d3a8; --accent2:#38bdf8; --danger:#f0556b; --dna:#7c5cff;
-    --panel:rgba(8,26,33,.86); --line:rgba(120,200,190,.18);
-  }
-  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
-    touch-action:none; -webkit-user-select:none; user-select:none;}
-  #game{position:fixed;inset:0;display:block;}
-  /* ---- HUD ---- */
-  #hud{position:fixed;inset:0;pointer-events:none;}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-  #topbar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;
-    display:flex;gap:8px;align-items:flex-start;justify-content:space-between;}
-  #stats{padding:8px 12px;min-width:148px;}
-  .bar{height:9px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:4px;}
-  .bar>i{display:block;height:100%;width:50%;border-radius:6px;transition:width .12s linear;}
-  #hpFill{background:linear-gradient(90deg,#f0556b,#ffae6b);}
-  #row1{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);}
-  #dnaWrap{display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--dna);box-shadow:0 0 8px var(--dna);}
-  #evoWrap{flex:1;max-width:360px;padding:8px 12px;}
-  #evoTop{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);letter-spacing:.4px;text-transform:uppercase;}
-  #evoFill{background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%;}
-  #mini{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
-    width:120px;height:120px;border-radius:12px;opacity:.92;}
-  #btns{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
-    display:flex;gap:8px;pointer-events:auto;}
-  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--line);background:var(--panel);
-    color:var(--ink);border-radius:12px;padding:11px 15px;font-size:14px;font-weight:600;
-    display:flex;align-items:center;gap:7px;}
-  .btn:active{transform:scale(.96);}
-  .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#03201a;border:none;
-    box-shadow:0 4px 18px rgba(34,211,168,.35);}
-  .btn.glow{animation:pulse 1.4s ease-in-out infinite;}
-  @keyframes pulse{0%,100%{box-shadow:0 4px 18px rgba(34,211,168,.30);}50%{box-shadow:0 4px 26px rgba(34,211,168,.75);}}
-  #toast{position:absolute;top:calc(env(safe-area-inset-top,0px) + 78px);left:50%;transform:translateX(-50%);
-    display:flex;flex-direction:column;gap:6px;align-items:center;}
-  .tmsg{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:6px 14px;
-    font-size:13px;font-weight:600;opacity:0;transform:translateY(-6px);transition:opacity .25s,transform .25s;}
-  .tmsg.show{opacity:1;transform:translateY(0);}
-  /* ---- Overlays ---- */
-  .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 50% 35%,rgba(10,40,50,.72),rgba(3,10,14,.92));
-    z-index:20;padding:18px;}
-  .overlay.on{display:flex;}
-  .card{max-width:440px;width:100%;text-align:center;padding:26px 22px;max-height:92vh;overflow:auto;}
-  .title{font-size:34px;font-weight:800;letter-spacing:.5px;margin:0 0 2px;
-    background:linear-gradient(90deg,var(--accent),var(--accent2),var(--dna));-webkit-background-clip:text;background-clip:text;color:transparent;}
-  .sub{color:var(--dim);font-size:14px;margin:0 0 18px;line-height:1.45;}
-  .diet{display:flex;gap:10px;justify-content:center;margin:14px 0;}
-  .dietOpt{flex:1;cursor:pointer;border:2px solid var(--line);border-radius:14px;padding:12px 6px;transition:.15s;}
-  .dietOpt .ic{font-size:26px;}
-  .dietOpt .nm{font-weight:700;margin-top:4px;}
-  .dietOpt .ds{font-size:11px;color:var(--dim);margin-top:2px;}
-  .dietOpt.sel{border-color:var(--accent);background:rgba(34,211,168,.12);}
-  .big{font-size:17px;padding:14px 26px;margin-top:6px;}
-  .how{text-align:left;font-size:13px;color:var(--dim);line-height:1.7;margin:14px 0;
-    background:rgba(255,255,255,.03);border-radius:12px;padding:12px 16px;}
-  .how b{color:var(--ink);}
-  .statline{display:flex;justify-content:space-between;font-size:14px;padding:5px 2px;border-bottom:1px solid var(--line);}
-  .statline span:last-child{font-weight:700;color:var(--accent);}
-  /* ---- Editor ---- */
-  #editor .card{max-width:720px;}
-  #edBody{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:flex-start;}
-  #edCanvasWrap{position:relative;}
-  #edCanvas{border-radius:16px;background:radial-gradient(circle at 50% 50%,#0b2b35,#06151c);border:1px solid var(--line);touch-action:none;}
-  #edHint{font-size:12px;color:var(--dim);margin-top:8px;}
-  #parts{flex:1;min-width:240px;max-width:340px;text-align:left;}
-  .pcat{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);margin:10px 0 4px;}
-  .part{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;margin-bottom:6px;cursor:pointer;transition:.12s;background:rgba(255,255,255,.02);}
-  .part:active{transform:scale(.98);}
-  .part.sel{border-color:var(--accent2);background:rgba(56,189,248,.12);}
-  .part.owned{border-color:var(--accent);}
-  .part.cant{opacity:.42;cursor:not-allowed;}
-  .part .pic{font-size:20px;width:26px;text-align:center;}
-  .part .pinfo{flex:1;}
-  .part .pname{font-weight:700;font-size:14px;}
-  .part .pdesc{font-size:11px;color:var(--dim);}
-  .part .pcost{font-weight:700;font-size:13px;color:var(--dna);white-space:nowrap;}
-  #edFoot{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px;flex-wrap:wrap;}
-  #edDna{font-weight:800;font-size:16px;display:flex;align-items:center;gap:7px;}
-  .muted{color:var(--dim);font-size:12px;}
-  a.link{color:var(--accent2);}
-</style>
-</head>
-<body>
-<canvas id="game"></canvas>
-
-<div id="hud">
-  <div id="topbar">
-    <div id="stats" class="panel">
-      <div id="row1"><span id="sizeLbl">Size 1</span><div id="dnaWrap"><span class="dot"></span><span id="dnaLbl">0</span></div></div>
-      <div class="bar"><i id="hpFill"></i></div>
-    </div>
-    <div id="evoWrap" class="panel">
-      <div id="evoTop"><span id="epochLbl">Epoch I · Primordial Soup</span><span id="evoPct">0%</span></div>
-      <div class="bar"><i id="evoFill"></i></div>
-    </div>
-  </div>
-  <canvas id="mini" class="panel"></canvas>
-  <div id="btns">
-    <div id="evolveBtn" class="btn primary">🧬 Evolve</div>
-    <div id="pauseBtn" class="btn">⏸</div>
-  </div>
-  <div id="toast"></div>
-</div>
-
-<!-- Start -->
-<div id="start" class="overlay on">
-  <div class="card panel">
-    <h1 class="title">SPORE&nbsp;2</h1>
-    <p class="sub">Cell Stage — claw your way up the food chain of the primordial soup.</p>
-    <div class="diet" id="dietPick">
-      <div class="dietOpt sel" data-diet="herb"><div class="ic">🌿</div><div class="nm">Herbivore</div><div class="ds">Eats plant cells</div></div>
-      <div class="dietOpt" data-diet="carn"><div class="ic">🍖</div><div class="nm">Carnivore</div><div class="ds">Eats meat chunks</div></div>
-    </div>
-    <div class="how">
-      <b>Move</b> — point with the mouse / drag your finger.<br>
-      <b>Boost</b> — click / tap-hold / Space.<br>
-      <b>Eat</b> matching food &amp; smaller cells to grow and earn <b>DNA</b>.<br>
-      <b>Evolve</b> — spend DNA on parts: spikes to fight, flagella for speed, a jaw to widen your diet.<br>
-      Fill the evolution bar to grow a brain and crawl onto land.
-    </div>
-    <div class="btn primary big" id="playBtn">▶ Begin Life</div>
-    <div class="muted" style="margin-top:12px">Best so far: <span id="bestLbl">—</span></div>
-  </div>
-</div>
-
-<!-- Editor -->
-<div id="editor" class="overlay">
-  <div class="card panel">
-    <h2 class="title" style="font-size:24px">🧬 Evolution Lab</h2>
-    <p class="sub" style="margin-bottom:12px">Tap a body slot, then a part to attach it. Tap an owned slot to remove it (half refund).</p>
-    <div id="edBody">
-      <div id="edCanvasWrap">
-        <canvas id="edCanvas" width="300" height="300"></canvas>
-        <div id="edHint">Center = mouth · ring = part slots</div>
-      </div>
-      <div id="parts"></div>
-    </div>
-    <div id="edFoot">
-      <div id="edDna"><span class="dot"></span><span id="edDnaLbl">0</span> DNA</div>
-      <div class="btn primary" id="edDone">✓ Back to the Soup</div>
-    </div>
-  </div>
-</div>
-
-<!-- Death -->
-<div id="dead" class="overlay">
-  <div class="card panel">
-    <h2 class="title" style="font-size:28px;background:linear-gradient(90deg,#f0556b,#ffae6b);-webkit-background-clip:text;background-clip:text;color:transparent;">Consumed</h2>
-    <p class="sub" id="deadMsg">A bigger cell got the better of you.</p>
-    <div id="deadStats"></div>
-    <div class="btn primary big" id="retryBtn" style="margin-top:18px">↺ Evolve Again</div>
-  </div>
-</div>
-
-<!-- Win -->
-<div id="win" class="overlay">
-  <div class="card panel">
-    <h2 class="title" style="font-size:28px">🧠 A Brain!</h2>
-    <p class="sub">Your cell has grown a primitive nervous system. The tide pools beckon — the Creature Stage awaits a future evolution.</p>
-    <div id="winStats"></div>
-    <div class="btn primary big" id="contBtn" style="margin-top:18px">∞ Keep Swimming (Sandbox)</div>
-    <div class="btn" id="winRestart" style="margin-top:10px;display:inline-flex">↺ New Cell</div>
-  </div>
-</div>
-
-<script>
-"use strict";
-/* ============================================================================
-   SPORE 2 — Cell Stage.  Single-file canvas game.
-   Spine (dependency order): constants → utils → state → model → systems →
-   render → input → editor → loop → boot.  Model mutates state in update();
-   render() only reads.  Fixed-timestep accumulator drives the sim.
-   ========================================================================== */
-
-/* ---- 0. boilerplate: service worker + resume-reload (see local-webapp) ---- */
-if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
-
-/* ============================ 1. CONSTANTS ================================= */
-const WORLD = 4200;                 // square world half-extent is WORLD (0..WORLD)
-const STEP = 1/60;                  // fixed sim step (s)
-const MAX_FOOD = 150;
-const MAX_CREATURES = 26;
-const EVO_TARGET = 360;             // total DNA earned to grow a brain (win)
-const SLOTS = 8;                    // angular part slots around the body
-
-// Part catalog. Each part is pure data; computeStats() reads it. dna=price.
-const PARTS = {
-  // mouths (center slot — defines diet). herb is free starter.
-  m_herb : {cat:'mouth', name:'Plant Mouth', icon:'🌿', dna:0,  diet:'herb', desc:'Eat plant cells'},
-  m_carn : {cat:'mouth', name:'Carnivore Jaw', icon:'🦷', dna:18, diet:'carn', desc:'Eat meat chunks; +bite damage', dmg:8},
-  m_omni : {cat:'mouth', name:'Omnivore Maw', icon:'👄', dna:48, diet:'omni', desc:'Eat anything', dmg:5},
-  // movement (ring slots)
-  flagel : {cat:'move',  name:'Flagellum', icon:'🪱', dna:12, speed:34,  desc:'+swim speed'},
-  cilia  : {cat:'move',  name:'Cilia', icon:'〰️', dna:26, speed:20, turn:2.4, desc:'+speed & agility'},
-  jet    : {cat:'move',  name:'Jet', icon:'🚀', dna:40, speed:14, boost:0.9, desc:'+speed & stronger boost'},
-  // offense (ring slots)
-  spike  : {cat:'attack',name:'Spike', icon:'📌', dna:16, dmg:14, desc:'Damage on contact'},
-  poison : {cat:'attack',name:'Poison Tip', icon:'☠️', dna:34, dmg:10, poison:18, desc:'Damage + lingering poison'},
-  shock  : {cat:'attack',name:'Electric Sac', icon:'⚡', dna:46, dmg:8, aoe:120, desc:'Zap nearby cells on boost'},
-  // defense (ring slots)
-  shell  : {cat:'defense',name:'Shell Plate', icon:'🛡️', dna:24, armor:0.4, hp:40, desc:'-incoming damage, +HP'},
-  cloak  : {cat:'defense',name:'Membrane', icon:'🫧', dna:20, hp:60, desc:'+max HP & regen'},
-};
-const PART_ORDER = ['m_herb','m_carn','m_omni','flagel','cilia','jet','spike','poison','shock','shell','cloak'];
-
-const COL = {
-  plant:'#5fe08a', meat:'#ff6b7d', dna:'#7c5cff',
-  player:'#36e0c8', playerCore:'#bafff2',
-};
-const EPOCHS = [   // unlocked by evolution progress; gate creature size & count
-  {name:'Epoch I · Primordial Soup', at:0.00, maxCre:7,  sizeMul:0.8},
-  {name:'Epoch II · The Bloom',      at:0.22, maxCre:12, sizeMul:1.05},
-  {name:'Epoch III · Predators',     at:0.48, maxCre:18, sizeMul:1.4},
-  {name:'Epoch IV · Apex Soup',      at:0.74, maxCre:24, sizeMul:1.9},
-];
-
-/* ============================ 2. UTILITIES ================================ */
-const TAU = Math.PI*2;
-const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-const lerp=(a,b,t)=>a+(b-a)*t;
-const dist2=(ax,ay,bx,by)=>{const dx=ax-bx,dy=ay-by;return dx*dx+dy*dy;};
-function angLerp(a,b,t){let d=((b-a+Math.PI)%TAU)-Math.PI;if(d< -Math.PI)d+=TAU;return a+d*t;}
-// seeded PRNG (mulberry32) — sim randomness is reproducible per run (§5)
-function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-let RNG=mulberry32(1);
-const rnd=(a=1,b)=>b===undefined?RNG()*a:a+RNG()*(b-a);
-const rndi=(a,b)=>Math.floor(rnd(a,b+1));
-// stable identity-hash for presentation detail (no flicker, no storage) (§5)
-function hash2(i,salt){let h=(i*374761393+salt*668265263)>>>0;h=(h^h>>>13)*1274126177>>>0;return(h>>>0)/4294967296;}
-
-/* ============================ 3. STATE =================================== */
-// Persisted (settings + best) is tiny; the live game world is NOT persisted —
-// it regenerates from a seed each run (derivable data isn't stored, §3).
-const LS_KEY="spore-2_v1";
-const SAVE_DEFAULT={ v:1, best:{size:0,dna:0,kills:0,won:false}, diet:'herb', mute:false };
-function loadSave(){try{return Object.assign(structuredClone(SAVE_DEFAULT),JSON.parse(localStorage.getItem(LS_KEY))||{});}catch(e){return structuredClone(SAVE_DEFAULT);}}
-let TESTING=false;   // set during selfTest so it never writes a fake best score to real storage
-function persist(){if(TESTING)return;try{localStorage.setItem(LS_KEY,JSON.stringify(saved));}catch(e){/* storage blocked — keep playing in-memory */}}
-let saved=loadSave();
-
-// The one live state object. Everything in the world derives from this.
-let S=null;
-function newGame(diet){
-  const seed=(Date.now()&0x7fffffff)>>>0;   // run seed (allowed: not a replay/cache path)
-  RNG=mulberry32(seed);
-  const cx=WORLD/2, cy=WORLD/2;
-  S={
-    mode:'play', seed, time:0, paused:false,
-    cam:{x:cx,y:cy,zoom:1},
-    progress:0, epoch:0, dnaEarned:0,
-    player:{
-      x:cx,y:cy,vx:0,vy:0,ang:0,
-      mass:10,                         // grows with eating; radius derives from it
-      hp:100,maxHp:100,
-      dna:0,
-      mouth: diet==='carn'?'m_carn':'m_herb',
-      slots:new Array(SLOTS).fill(null),
-      boost:0, boostCd:0, hitCd:0, poison:0, poisonT:0, flash:0, shockFx:0,
-    },
-    food:[], creatures:[], particles:[],
-    stats:{eaten:0,kills:0,deaths:0},
-    target:{x:cx,y:cy}, boosting:false,
-  };
-  // carnivores can't eat the free plant mouth's food — give them a starter spike
-  if(diet==='carn') S.player.slots[0]='spike';
-  for(let i=0;i<MAX_FOOD*0.6;i++) spawnFood();
-  for(let i=0;i<6;i++) spawnCreature(true);
-  syncPlayer();
-}
-
-/* ============================ 4. DOMAIN MODEL ============================= */
-// radius derived from mass (area-ish growth so doubling mass ≈ ×1.4 radius)
-function radiusOf(mass){return 9+Math.sqrt(mass)*2.05;}
-// player derived stats from mouth + parts (pure; recomputed on any change)
-let PS={};   // cached player stats
-function computeStats(p){
-  const mouth=PARTS[p.mouth]||PARTS.m_herb;
-  let speed=150, turn=5.2, maxHp=100, dmg=0, armor=0, boost=1, poison=0, aoe=0, regen=4;
-  dmg+=mouth.dmg||0;
-  for(const k of p.slots){ if(!k)continue; const pt=PARTS[k]; if(!pt)continue;
-    speed+=pt.speed||0; turn+=pt.turn||0; maxHp+=pt.hp||0; dmg+=pt.dmg||0;
-    armor+=pt.armor||0; boost+=pt.boost||0; poison=Math.max(poison,pt.poison||0); aoe=Math.max(aoe,pt.aoe||0);
-    if(k==='cloak') regen+=4;
-  }
-  return {diet:mouth.diet, speed, turn, maxHp, dmg, armor:clamp(armor,0,0.75),
-          boost, poison, aoe, regen, hasAttack:dmg>0};
-}
-function syncPlayer(){const p=S.player;PS=computeStats(p);if(p.maxHp!==PS.maxHp){const r=p.hp/p.maxHp;p.maxHp=PS.maxHp;p.hp=clamp(r*PS.maxHp,1,PS.maxHp);}else p.maxHp=PS.maxHp;}
-function canEat(diet,foodType){return diet==='omni'||(diet==='herb'&&foodType==='plant')||(diet==='carn'&&foodType==='meat');}
-function curEpoch(){let e=0;for(let i=0;i<EPOCHS.length;i++)if(S.progress>=EPOCHS[i].at)e=i;return e;}
-
-/* ============================ 5. SYSTEMS ================================= */
-function spawnFood(type,x,y){
-  if(S.food.length>=MAX_FOOD)return;
-  if(!type)type=rnd()<0.62?'plant':'meat';
-  if(x===undefined){x=rnd(40,WORLD-40);y=rnd(40,WORLD-40);}
-  S.food.push({x,y,type,r:type==='meat'?5.5:4.5,
-    val:type==='meat'?3:2, dna:type==='meat'?2.4:1.6, t:hash2(S.food.length,7)*TAU});
-}
-function spawnCreature(initial){
-  const ep=EPOCHS[curEpoch()];
-  if(S.creatures.length>=Math.min(MAX_CREATURES,ep.maxCre))return;
-  const pr=radiusOf(S.player.mass);
-  // size relative to player so the world stays a coherent food chain
-  const roll=rnd();
-  let mass;
-  if(roll<0.5) mass=S.player.mass*rnd(0.35,0.9);       // prey
-  else if(roll<0.82) mass=S.player.mass*rnd(0.95,1.4); // peer
-  else mass=S.player.mass*rnd(1.5,2.6)*ep.sizeMul;     // predator
-  mass=clamp(mass,4,4200);
-  // spawn off-screen-ish from player
-  let x,y,tries=0;
-  do{x=rnd(60,WORLD-60);y=rnd(60,WORLD-60);tries++;}
-  while(dist2(x,y,S.player.x,S.player.y)<700*700 && tries<12);
-  const diet=rnd()<0.5?'herb':'carn';
-  const aggressive=mass>pr*1.05 && rnd()<0.7;
-  const spiked=rnd()<clamp(0.2+S.progress*0.6,0,0.85);
-  const hue=rndi(0,360);
-  S.creatures.push({
-    x,y,vx:0,vy:0,ang:rnd(0,TAU),mass,
-    hp:60+mass*4,maxHp:60+mass*4,
-    diet,aggressive,spiked,hue,
-    dmg:spiked?(8+mass*0.5):3, armor:spiked?0.2:0,
-    hitCd:0,flash:0,wander:rnd(0,TAU),wanderT:0,
-    poison:0,poisonT:0,
-    slots:buildCreatureLook(spiked,mass),
-  });
-}
-// give creatures a procedural part loadout purely for looks/threat-read
-function buildCreatureLook(spiked,mass){
-  const s=new Array(SLOTS).fill(null);
-  if(spiked){const n=rndi(2,4);for(let i=0;i<n;i++)s[rndi(0,SLOTS-1)]='spike';}
-  const fl=rndi(1,3);for(let i=0;i<fl;i++){let k=rndi(0,SLOTS-1);if(!s[k])s[k]='flagel';}
-  return s;
-}
-
-function addParticles(x,y,n,color,spd,life){
-  for(let i=0;i<n;i++){const a=rnd(0,TAU),s=rnd(spd*0.3,spd);
-    if(S.particles.length>240)break;
-    S.particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:life||0.5,max:life||0.5,color,r:rnd(1.5,3.2)});}
-}
-
-function gainDna(p,amt){p.dna+=amt;S.dnaEarned+=amt;
-  S.progress=clamp(S.dnaEarned/EVO_TARGET,0,1);
-  const ne=curEpoch();
-  if(ne>S.epoch){S.epoch=ne;toast('🌊 '+EPOCHS[ne].name);for(let i=0;i<3;i++)spawnCreature();}
-}
-
-/* --- player update --- */
-function updatePlayer(){
-  const p=S.player, st=PS;
-  // steer toward target
-  const tx=S.target.x-p.x, ty=S.target.y-p.y;
-  const td=Math.hypot(tx,ty);
-  let speed=st.speed;
-  // boost
-  p.boostCd=Math.max(0,p.boostCd-STEP);
-  if(S.boosting && p.boostCd<=0){p.boost=0.42;p.boostCd=1.4;
-    if(st.aoe>0){shockZap(p);} addParticles(p.x,p.y,8,COL.player,160,0.4);}
-  if(p.boost>0){p.boost-=STEP; speed*= (1.9*st.boost);}
-  if(td>4){
-    const desX=(tx/td)*speed, desY=(ty/td)*speed;
-    const k=clamp(STEP*st.turn,0,1);
-    p.vx=lerp(p.vx,desX,k); p.vy=lerp(p.vy,desY,k);
-    p.ang=angLerp(p.ang,Math.atan2(ty,tx),clamp(STEP*st.turn*1.4,0,1));
-  } else {p.vx*=0.86;p.vy*=0.86;}
-  p.x=clamp(p.x+p.vx*STEP,12,WORLD-12);
-  p.y=clamp(p.y+p.vy*STEP,12,WORLD-12);
-  // regen + poison + flash decay
-  p.hp=clamp(p.hp+st.regen*STEP,0,p.maxHp);
-  if(p.poison>0){p.poisonT-=STEP;p.hp-=p.poison*STEP*0.25;if(p.poisonT<=0)p.poison=0;}
-  if(p.flash>0)p.flash-=STEP; if(p.hitCd>0)p.hitCd-=STEP; if(p.shockFx>0)p.shockFx-=STEP;
-  if(p.hp<=0) die();
-}
-function shockZap(p){
-  p.shockFx=0.35;
-  for(const c of S.creatures){
-    if(dist2(c.x,c.y,p.x,p.y)<PS.aoe*PS.aoe){damageCreature(c,PS.dmg*1.5,true);
-      const a=Math.atan2(c.y-p.y,c.x-p.x);c.vx+=Math.cos(a)*120;c.vy+=Math.sin(a)*120;}
-  }
-}
-
-/* --- creature AI + movement --- */
-function updateCreatures(){
-  const p=S.player, pr=radiusOf(p.mass);
-  for(let i=S.creatures.length-1;i>=0;i--){
-    const c=S.creatures[i];
-    const cr=radiusOf(c.mass);
-    const dpx=p.x-c.x, dpy=p.y-c.y, dp=Math.hypot(dpx,dpy)||1;
-    let tx,ty;
-    const playerBigger=pr>cr*1.12;
-    const canThreatenPlayer = (c.spiked||c.mass>pr*1.12);
-    if(dp<620 && playerBigger && !canThreatenPlayer){     // flee
-      tx=c.x-dpx; ty=c.y-dpy;
-    } else if(dp<560 && c.aggressive && cr>pr*0.88){       // hunt player
-      tx=p.x; ty=p.y;
-    } else {                                               // wander / seek food
-      c.wanderT-=STEP;
-      if(c.wanderT<=0){c.wander=rnd(0,TAU);c.wanderT=rnd(1.2,3.2);}
-      tx=c.x+Math.cos(c.wander)*200; ty=c.y+Math.sin(c.wander)*200;
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Spore 2" />
+  <meta name="theme-color" content="#07100d" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+  <title>Spore 2</title>
+  <style>
+    :root {
+      --bg: #040907;
+      --ink: #effff8;
+      --muted: #9bb8ad;
+      --line: rgba(190, 255, 225, .16);
+      --panel: rgba(7, 18, 15, .9);
+      --panel-2: rgba(13, 29, 25, .86);
+      --green: #62f0a7;
+      --blue: #62d8f0;
+      --pink: #ff6fb1;
+      --gold: #f4c95d;
+      --red: #ff6f6f;
+      --shadow: 0 22px 80px rgba(0, 0, 0, .36);
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
-    const ax=tx-c.x, ay=ty-c.y, ad=Math.hypot(ax,ay)||1;
-    const spd=70+Math.min(80,c.mass*0.8);
-    c.vx=lerp(c.vx,(ax/ad)*spd,clamp(STEP*2.4,0,1));
-    c.vy=lerp(c.vy,(ay/ad)*spd,clamp(STEP*2.4,0,1));
-    c.x=clamp(c.x+c.vx*STEP,10,WORLD-10);
-    c.y=clamp(c.y+c.vy*STEP,10,WORLD-10);
-    c.ang=angLerp(c.ang,Math.atan2(c.vy,c.vx),0.2);
-    if(c.flash>0)c.flash-=STEP; if(c.hitCd>0)c.hitCd-=STEP;
-    if(c.poison>0){c.poisonT-=STEP;c.hp-=c.poison*STEP;if(c.poisonT<=0)c.poison=0;if(c.hp<=0){killCreature(i);continue;}}
-    // creature eats nearby food (visual ecology — they compete with you)
-    if(hash2(i,(S.time*2)|0)<0.04){
-      for(let f=S.food.length-1;f>=0;f--){const fo=S.food[f];
-        if(dist2(fo.x,fo.y,c.x,c.y)<(cr+fo.r)*(cr+fo.r)){S.food.splice(f,1);c.mass=Math.min(c.mass+0.4,4200);break;}}
-    }
-  }
-  // keep population/food topped up
-  if(S.food.length<MAX_FOOD && hash2((S.time*60)|0,3)<0.35) spawnFood();
-  const ep=EPOCHS[curEpoch()];
-  if(S.creatures.length<ep.maxCre && hash2((S.time*60)|0,9)<0.02) spawnCreature();
-}
 
-/* --- collisions: eating food + creature combat --- */
-function damageCreature(c,dmg,fromShock){
-  const real=dmg*(1-(c.armor||0));
-  c.hp-=real; c.flash=0.18;
-  if(PS.poison>0 && !fromShock){c.poison=PS.poison;c.poisonT=2.5;}
-  addParticles(c.x,c.y,5,COL.meat,90,0.45);
-}
-function killCreature(i){
-  const c=S.creatures[i]; if(!c)return;
-  const cr=radiusOf(c.mass);
-  // drop meat chunks (causal: meat in the world is from real deaths, §4)
-  const chunks=clamp(Math.round(cr/6),2,8);
-  for(let k=0;k<chunks;k++){const a=rnd(0,TAU),d=rnd(0,cr);
-    if(S.food.length<MAX_FOOD)S.food.push({x:c.x+Math.cos(a)*d,y:c.y+Math.sin(a)*d,type:'meat',r:5.5,val:3,dna:2.4,t:rnd(0,TAU)});}
-  addParticles(c.x,c.y,14,COL.meat,140,0.6);
-  S.stats.kills++;
-  S.creatures.splice(i,1);
-  toast('☠️ Cell devoured');
-}
-function collisions(){
-  const p=S.player, pr=radiusOf(p.mass);
-  // ---- food ----
-  for(let i=S.food.length-1;i>=0;i--){const f=S.food[i];
-    const rr=(pr+f.r); if(dist2(f.x,f.y,p.x,p.y)<rr*rr){
-      if(canEat(PS.diet,f.type)){
-        p.mass=Math.min(p.mass+f.val,4200);
-        gainDna(p,f.dna); S.stats.eaten++;
-        p.hp=clamp(p.hp+2,0,p.maxHp);
-        addParticles(f.x,f.y,5,f.type==='meat'?COL.meat:COL.plant,70,0.4);
-        addParticles(f.x,f.y,2,COL.dna,60,0.5);
-        S.food.splice(i,1);
-        if(S.dnaEarned>=EVO_TARGET) win();
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    body {
+      min-height: 100dvh;
+      letter-spacing: 0;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, .07);
+      cursor: pointer;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+
+    button:hover,
+    button:focus-visible {
+      border-color: rgba(98, 240, 167, .72);
+      background: rgba(98, 240, 167, .14);
+      outline: none;
+    }
+
+    button:active { transform: translateY(1px); }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .46;
+      transform: none;
+    }
+
+    #app {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      height: 100dvh;
+      background:
+        radial-gradient(circle at 26% 12%, rgba(98, 240, 167, .18), transparent 30%),
+        radial-gradient(circle at 76% 22%, rgba(98, 216, 240, .14), transparent 28%),
+        linear-gradient(135deg, #030806 0%, #071714 48%, #05080f 100%);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      min-height: 70px;
+      padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(4, 10, 8, .86);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 34% 28%, #fff 0 9%, transparent 10%),
+        radial-gradient(circle at 64% 62%, #06100d 0 11%, transparent 12%),
+        conic-gradient(from 20deg, var(--green), var(--blue), var(--pink), var(--gold), var(--green));
+      box-shadow: 0 0 24px rgba(98, 240, 167, .32);
+      flex: 0 0 auto;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.1rem, 2.8vw, 1.65rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: .78rem;
+      white-space: nowrap;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(82px, 1fr));
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .pill {
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .055);
+    }
+
+    .pill span {
+      display: block;
+      color: var(--muted);
+      font-size: .68rem;
+      text-transform: uppercase;
+    }
+
+    .pill strong {
+      display: block;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: .96rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+    }
+
+    .primary {
+      padding: 0 14px;
+      color: #02110b;
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      font-weight: 800;
+    }
+
+    button.primary:disabled {
+      color: rgba(239, 255, 248, .62);
+      border-color: var(--line);
+      background: rgba(255, 255, 255, .08);
+    }
+
+    .danger:hover,
+    .danger:focus-visible {
+      border-color: rgba(255, 111, 111, .72);
+      background: rgba(255, 111, 111, .14);
+    }
+
+    main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(292px, 360px);
+    }
+
+    .scene-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .toast {
+      position: absolute;
+      left: 16px;
+      bottom: 16px;
+      max-width: min(520px, calc(100% - 32px));
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(4, 10, 8, .82);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .18s ease, transform .18s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .panel {
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px;
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(20px);
+    }
+
+    .panel h2,
+    .panel h3 {
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    .panel h2 {
+      font-size: 1.08rem;
+    }
+
+    .panel h3 {
+      margin-top: 18px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: .76rem;
+      text-transform: uppercase;
+    }
+
+    .stage-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .tag {
+      flex: 0 0 auto;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--blue);
+      font-size: .75rem;
+      white-space: nowrap;
+    }
+
+    .meter {
+      height: 10px;
+      margin-top: 12px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .05);
+    }
+
+    .meter > i {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--green), var(--blue), var(--gold));
+      transition: width .18s ease;
+    }
+
+    .goal-line {
+      min-height: 18px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    .gene-list {
+      display: grid;
+      gap: 9px;
+    }
+
+    .gene {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel-2);
+    }
+
+    .gene b {
+      display: block;
+      font-size: .93rem;
+    }
+
+    .gene small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: .76rem;
+    }
+
+    .dots {
+      display: flex;
+      gap: 4px;
+      margin-top: 7px;
+    }
+
+    .dots i {
+      width: 15px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .12);
+    }
+
+    .dots i.on { background: var(--green); }
+
+    .gene button {
+      min-width: 64px;
+      padding: 0 10px;
+      font-weight: 800;
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .wide {
+      width: 100%;
+      padding: 0 12px;
+    }
+
+    .log {
+      display: grid;
+      gap: 7px;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: .82rem;
+    }
+
+    .log div {
+      padding: 7px 9px;
+      border-left: 2px solid rgba(98, 216, 240, .54);
+      background: rgba(255, 255, 255, .045);
+    }
+
+    #importFile {
+      position: fixed;
+      inset: auto;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .selftest {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: #06100d;
+      color: var(--ink);
+    }
+
+    .selftest pre {
+      max-width: 760px;
+      width: 100%;
+      padding: 18px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, .06);
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 980px) {
+      .topbar {
+        grid-template-columns: 1fr auto;
+      }
+      .hud {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        grid-template-columns: repeat(5, minmax(68px, 1fr));
+      }
+      .actions {
+        grid-column: 2;
+        grid-row: 1;
       }
     }
-  }
-  // ---- creatures ----
-  for(let i=S.creatures.length-1;i>=0;i--){const c=S.creatures[i];
-    const cr=radiusOf(c.mass), rr=pr+cr;
-    if(dist2(c.x,c.y,p.x,p.y)>=rr*rr)continue;
-    // overlap — resolve a little so they don't stack
-    const a=Math.atan2(p.y-c.y,p.x-c.x);
-    p.vx+=Math.cos(a)*14; p.vy+=Math.sin(a)*14;
-    c.vx-=Math.cos(a)*14; c.vy-=Math.sin(a)*14;
-    // damage exchange, rate-limited per side
-    // SIMPLIFICATION: contact damage isn't direction-checked — any attack part
-    // hurts on touch (keeps melee readable on a phone). Named per §9.
-    if(PS.hasAttack && p.hitCd<=0){ damageCreature(c,PS.dmg); p.hitCd=0.45; }
-    const cThreat=c.spiked||c.mass>pr*1.12;
-    if(cThreat && c.hitCd<=0){
-      const real=c.dmg*(1-PS.armor); p.hp-=real; p.flash=0.2; p.hitCd=0.45; c.hitCd=0.45;
-      if(c.poison){} addParticles(p.x,p.y,5,COL.meat,90,0.4);
-      if(p.hp<=0){die();return;}
+
+    @media (max-width: 760px) {
+      #app {
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+      .topbar {
+        gap: 10px;
+        min-height: 0;
+        padding: max(10px, env(safe-area-inset-top)) 10px 10px;
+      }
+      .brand .sub { display: none; }
+      .hud {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .pill {
+        padding: 6px 8px;
+      }
+      .pill span {
+        font-size: .62rem;
+      }
+      .pill strong {
+        font-size: .84rem;
+      }
+      .actions {
+        gap: 6px;
+      }
+      .icon-btn {
+        width: 38px;
+        height: 38px;
+      }
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1fr) 250px;
+      }
+      .panel {
+        border-left: 0;
+        border-top: 1px solid var(--line);
+        padding: 12px;
+      }
+      .gene {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
     }
-    if(c.hp<=0){ killCreature(i); continue; }
-    // engulf: if you're much bigger and it's already weak, swallow whole
-    if(pr>cr*1.5 && c.hp<c.maxHp*0.5 && PS.diet!=='herb'){ killCreature(i); }
-  }
-}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true"></div>
+        <div>
+          <h1>Spore 2</h1>
+          <div class="sub" id="seedLine">seed</div>
+        </div>
+      </div>
+      <div class="hud" aria-live="polite">
+        <div class="pill"><span>Stage</span><strong id="hudStage">Cell</strong></div>
+        <div class="pill"><span>DNA</span><strong id="hudDna">0</strong></div>
+        <div class="pill"><span>Energy</span><strong id="hudEnergy">0%</strong></div>
+        <div class="pill"><span>Health</span><strong id="hudHealth">0%</strong></div>
+        <div class="pill"><span>Life</span><strong id="hudLife">0</strong></div>
+      </div>
+      <div class="actions">
+        <button class="icon-btn" id="pauseBtn" title="Pause" aria-label="Pause">II</button>
+        <button class="icon-btn" id="exportBtn" title="Export" aria-label="Export">⇩</button>
+        <button class="icon-btn" id="importBtn" title="Import" aria-label="Import">⇧</button>
+        <button class="icon-btn danger" id="resetBtn" title="New seed" aria-label="New seed">↻</button>
+      </div>
+    </header>
 
-function updateParticles(){
-  for(let i=S.particles.length-1;i>=0;i--){const q=S.particles[i];
-    q.life-=STEP; if(q.life<=0){S.particles.splice(i,1);continue;}
-    q.x+=q.vx*STEP; q.y+=q.vy*STEP; q.vx*=0.92; q.vy*=0.92;}
-}
+    <main>
+      <section class="scene-wrap" aria-label="World">
+        <canvas id="scene"></canvas>
+        <div class="toast" id="toast"></div>
+      </section>
+      <aside class="panel">
+        <div class="stage-row">
+          <h2 id="stageName">Cell</h2>
+          <span class="tag" id="stageTag">primordial</span>
+        </div>
+        <div class="meter" aria-hidden="true"><i id="stageMeter"></i></div>
+        <div class="goal-line" id="goalLine"></div>
+        <button class="primary wide" id="advanceBtn">Metamorphose</button>
 
-/* --- the master update (model) --- */
-function update(){
-  S.time+=STEP;
-  updatePlayer();
-  if(S.mode!=='play')return;          // die()/win() may flip mode mid-step
-  updateCreatures();
-  collisions();
-  updateParticles();
-  // camera follows player, zooms out gently as you grow
-  const p=S.player, targZoom=clamp(1.15-radiusOf(p.mass)*0.006,0.6,1.1);
-  S.cam.zoom=lerp(S.cam.zoom,targZoom,0.04);
-  S.cam.x=lerp(S.cam.x,p.x,0.12); S.cam.y=lerp(S.cam.y,p.y,0.12);
-}
+        <h3>Genome</h3>
+        <div class="gene-list" id="geneList"></div>
 
-function die(){
-  if(S.mode!=='play')return;
-  S.mode='dead'; S.stats.deaths++;
-  addParticles(S.player.x,S.player.y,26,COL.player,180,0.8);
-  recordBest();
-  showDeath();
-}
-function win(){
-  if(S.mode!=='play')return;
-  S.mode='win'; saved.best.won=true; recordBest();
-  showWin();
-}
-function recordBest(){
-  const sz=Math.round(radiusOf(S.player.mass));
-  if(sz>saved.best.size)saved.best.size=sz;
-  if(Math.round(S.dnaEarned)>saved.best.dna)saved.best.dna=Math.round(S.dnaEarned);
-  if(S.stats.kills>saved.best.kills)saved.best.kills=S.stats.kills;
-  persist();
-}
+        <h3>World</h3>
+        <div class="split">
+          <button id="speedBtn">1x</button>
+          <button id="huntBtn">Pulse</button>
+        </div>
 
-/* ============================ 6. RENDER ================================== */
-const cv=document.getElementById('game'), ctx=cv.getContext('2d');
-let VW=0,VH=0,DPR=1;
-function resize(){DPR=Math.min(2,window.devicePixelRatio||1);VW=window.innerWidth;VH=window.innerHeight;
-  cv.width=VW*DPR;cv.height=VH*DPR;cv.style.width=VW+'px';cv.style.height=VH+'px';}
-window.addEventListener('resize',resize);
+        <h3>Record</h3>
+        <div class="log" id="log"></div>
+      </aside>
+    </main>
+  </div>
+  <input id="importFile" type="file" accept="application/json,.json" />
 
-function worldToScreen(x,y){const z=S.cam.zoom;return[(x-S.cam.x)*z+VW/2,(y-S.cam.y)*z+VH/2];}
+  <script>
+  (function () {
+    "use strict";
 
-function render(){
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  // soup background
-  const g=ctx.createLinearGradient(0,0,0,VH);g.addColorStop(0,'#06141b');g.addColorStop(1,'#041019');
-  ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
-  if(!S)return;
-  const z=S.cam.zoom;
-  // parallax floating motes (identity-hashed → stable, no per-frame alloc) §5
-  ctx.save();
-  for(let i=0;i<70;i++){const hx=hash2(i,11),hy=hash2(i,12);
-    let wx=hx*WORLD, wy=hy*WORLD;
-    let sx=((wx-S.cam.x)*z*0.5+VW/2), sy=((wy-S.cam.y)*z*0.5+VH/2);
-    sx=((sx%VW)+VW)%VW; sy=((sy%VH)+VH)%VH;
-    ctx.globalAlpha=0.04+hx*0.05; ctx.fillStyle='#9fefe0';
-    ctx.beginPath();ctx.arc(sx,sy,1+hy*2,0,TAU);ctx.fill();}
-  ctx.restore();
-  // world bounds vignette
-  drawBounds();
-  // cull window
-  const margin=80/z;
-  const vx0=S.cam.x-VW/2/z-margin, vx1=S.cam.x+VW/2/z+margin;
-  const vy0=S.cam.y-VH/2/z-margin, vy1=S.cam.y+VH/2/z+margin;
-  // food
-  for(const f of S.food){ if(f.x<vx0||f.x>vx1||f.y<vy0||f.y>vy1)continue;
-    const[sx,sy]=worldToScreen(f.x,f.y);
-    const wob=Math.sin(S.time*3+f.t)*1.2;
-    ctx.fillStyle=f.type==='meat'?COL.meat:COL.plant;
-    ctx.globalAlpha=0.95;
-    ctx.beginPath();ctx.arc(sx,sy,(f.r+wob)*z,0,TAU);ctx.fill();
-    ctx.globalAlpha=0.25;ctx.beginPath();ctx.arc(sx,sy,(f.r+3)*z,0,TAU);ctx.fill();
-    ctx.globalAlpha=1;
-  }
-  // creatures
-  for(const c of S.creatures){ if(c.x<vx0||c.x>vx1||c.y<vy0||c.y>vy1)continue;
-    drawCell(c.x,c.y,radiusOf(c.mass),c.ang,`hsl(${c.hue},65%,55%)`,`hsl(${c.hue},80%,80%)`,c.slots,c.flash,c.mouth,false,c);
-  }
-  // particles
-  for(const q of S.particles){const[sx,sy]=worldToScreen(q.x,q.y);
-    ctx.globalAlpha=clamp(q.life/q.max,0,1);ctx.fillStyle=q.color;
-    ctx.beginPath();ctx.arc(sx,sy,q.r*z,0,TAU);ctx.fill();}
-  ctx.globalAlpha=1;
-  // player on top
-  const p=S.player;
-  if(p.shockFx>0){const[sx,sy]=worldToScreen(p.x,p.y);
-    ctx.strokeStyle='rgba(124,200,255,'+(p.shockFx*1.6)+')';ctx.lineWidth=3;
-    ctx.beginPath();ctx.arc(sx,sy,PS.aoe*z*(1-p.shockFx*1.5+0.5),0,TAU);ctx.stroke();}
-  drawCell(p.x,p.y,radiusOf(p.mass),p.ang,COL.player,COL.playerCore,p.slots,p.flash,p.mouth,true,p);
-  updateHUD();
-  drawMini();
-}
+    var BUILD = "20260615215044";
+    var LS_KEY = "spore2_v1";
+    var SCHEMA = 2;
+    var FIXED_DT = 1 / 30;
+    var SAVE_EVERY_TICKS = 90;
+    var WORLD_W = 3800;
+    var WORLD_H = 2800;
+    var MAX_ENTITIES = 115;
+    var MAX_PARTICLES = 180;
+    var SELFTEST_MODE = new URLSearchParams(location.search).has("selftest");
 
-function drawBounds(){
-  const z=S.cam.zoom;
-  const[x0,y0]=worldToScreen(0,0),[x1,y1]=worldToScreen(WORLD,WORLD);
-  ctx.strokeStyle='rgba(120,200,190,.16)';ctx.lineWidth=2;
-  ctx.strokeRect(x0,y0,(x1-x0),(y1-y0));
-}
+    var STAGES = [
+      { name: "Cell", tag: "primordial", next: 22, bg: "#09231d", floor: "#12362e", accent: "#62f0a7" },
+      { name: "Tidepool", tag: "shoreline", next: 58, bg: "#0c2430", floor: "#173c42", accent: "#62d8f0" },
+      { name: "Landfall", tag: "canopy", next: 112, bg: "#182715", floor: "#2f3f20", accent: "#f4c95d" },
+      { name: "Tribe", tag: "signal", next: 190, bg: "#231936", floor: "#3a2b48", accent: "#ff6fb1" },
+      { name: "Starseed", tag: "orbit", next: Infinity, bg: "#060813", floor: "#10182f", accent: "#9dd8ff" }
+    ];
 
-// draw an organic cell with parts oriented to `ang`
-function drawCell(wx,wy,r,ang,col,core,slots,flash,mouth,isPlayer,ent){
-  const z=S.cam.zoom;const[sx,sy]=worldToScreen(wx,wy);const R=r*z;
-  ctx.save();ctx.translate(sx,sy);ctx.rotate(ang);
-  // parts behind body (flagella/cilia tails)
-  if(slots){for(let i=0;i<slots.length;i++){const k=slots[i];if(!k)continue;
-    const a=(i/SLOTS)*TAU; drawPart(k,a,R,col,'back');}}
-  // membrane
-  const wob=isPlayer?0:Math.sin(S.time*2.5+wx)*0.06;
-  ctx.beginPath();
-  for(let a=0;a<TAU;a+=TAU/18){const rr=R*(1+Math.sin(a*3+S.time*1.5+wx)*0.04+wob);
-    const px=Math.cos(a)*rr,py=Math.sin(a)*rr; a===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}
-  ctx.closePath();
-  const grd=ctx.createRadialGradient(0,0,R*0.2,0,0,R);
-  grd.addColorStop(0,flash>0?'#ffffff':core);grd.addColorStop(0.6,col);grd.addColorStop(1,col+'00');
-  ctx.fillStyle=flash>0?'#ffd0d0':grd;ctx.globalAlpha=0.92;ctx.fill();
-  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=core;ctx.stroke();
-  // nucleus
-  ctx.beginPath();ctx.arc(R*0.1,0,R*0.32,0,TAU);ctx.fillStyle=core;ctx.globalAlpha=0.55;ctx.fill();ctx.globalAlpha=1;
-  // mouth (front)
-  drawMouth(mouth,R);
-  // parts in front (spikes/shell)
-  if(slots){for(let i=0;i<slots.length;i++){const k=slots[i];if(!k)continue;
-    const a=(i/SLOTS)*TAU; drawPart(k,a,R,col,'front');}}
-  ctx.restore();
-  // hp bar for hurt creatures
-  if(!isPlayer&&ent&&ent.hp<ent.maxHp*0.98){const w=R*1.6;
-    ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(sx-w/2,sy-R-9,w,4);
-    ctx.fillStyle=ent.hp>ent.maxHp*0.4?'#5fe08a':'#f0556b';
-    ctx.fillRect(sx-w/2,sy-R-9,w*clamp(ent.hp/ent.maxHp,0,1),4);}
-}
-function drawMouth(mouth,R){
-  const m=PARTS[mouth]; if(!m)return;
-  ctx.save();ctx.translate(R*0.7,0);
-  if(m.diet==='carn'||m.diet==='omni'){ctx.fillStyle='#3a0d12';
-    ctx.beginPath();ctx.arc(0,0,R*0.26,-0.9,0.9);ctx.lineTo(0,0);ctx.fill();
-    ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();}
-  else{ctx.strokeStyle='#0a3a1c';ctx.lineWidth=R*0.12;ctx.beginPath();ctx.arc(0,0,R*0.22,-0.7,0.7);ctx.stroke();}
-  ctx.restore();
-}
-function drawPart(k,a,R,col,layer){
-  const pt=PARTS[k];if(!pt)return;
-  ctx.save();ctx.rotate(a);ctx.translate(R*0.96,0);
-  if(pt.cat==='move'&&layer==='back'){
-    const t=Math.sin(S.time*9+a*3)*0.5;
-    ctx.strokeStyle=col;ctx.lineWidth=2.2;ctx.beginPath();ctx.moveTo(0,0);
-    ctx.quadraticCurveTo(R*0.4,t*R*0.4,R*0.85,t*R*0.7);ctx.stroke();
-    if(k==='cilia'){for(let j=-1;j<2;j+=2){ctx.beginPath();ctx.moveTo(0,j*3);ctx.lineTo(R*0.4,j*3+t*4);ctx.stroke();}}
-  }
-  if(pt.cat==='attack'&&layer==='front'){
-    if(k==='spike'||k==='poison'){ctx.fillStyle=k==='poison'?'#b06bff':'#e9f5f2';
-      ctx.beginPath();ctx.moveTo(0,-3.5);ctx.lineTo(R*0.55,0);ctx.lineTo(0,3.5);ctx.fill();}
-    else if(k==='shock'){ctx.fillStyle='#7cc8ff';ctx.beginPath();
-      ctx.moveTo(0,-3);ctx.lineTo(R*0.3,-1);ctx.lineTo(R*0.15,0);ctx.lineTo(R*0.4,3);ctx.lineTo(0,1);ctx.fill();}
-  }
-  if(pt.cat==='defense'&&layer==='front'){ctx.fillStyle=k==='shell'?'rgba(180,220,255,.6)':'rgba(255,255,255,.25)';
-    ctx.beginPath();ctx.arc(-R*0.1,0,R*0.32,-1.1,1.1);ctx.fill();}
-  ctx.restore();
-}
+    var GENES = [
+      { key: "body", name: "Body", max: 8, unlock: 0, base: 1, desc: "mass, reach, bite arc" },
+      { key: "speed", name: "Speed", max: 8, unlock: 0, base: 1, desc: "thrust and turn rate" },
+      { key: "jaws", name: "Jaws", max: 8, unlock: 0, base: 1, desc: "prey and rival damage" },
+      { key: "armor", name: "Armor", max: 8, unlock: 0, base: 0, desc: "impact resistance" },
+      { key: "senses", name: "Senses", max: 8, unlock: 0, base: 1, desc: "range, map clarity" },
+      { key: "lungs", name: "Lungs", max: 6, unlock: 1, base: 0, desc: "shore and land stamina" },
+      { key: "legs", name: "Legs", max: 6, unlock: 2, base: 0, desc: "land acceleration" },
+      { key: "social", name: "Social", max: 6, unlock: 3, base: 0, desc: "pods and tribe bonds" },
+      { key: "mind", name: "Mind", max: 6, unlock: 3, base: 0, desc: "DNA from discoveries" },
+      { key: "star", name: "Star", max: 5, unlock: 4, base: 0, desc: "orbit bloom control" }
+    ];
 
-/* ---- HUD (DOM) ---- */
-const el=id=>document.getElementById(id);
-function updateHUD(){
-  const p=S.player;
-  el('hpFill').style.width=clamp(p.hp/p.maxHp*100,0,100)+'%';
-  el('sizeLbl').textContent='Size '+Math.round(radiusOf(p.mass));
-  el('dnaLbl').textContent=Math.round(p.dna);
-  el('evoFill').style.width=(S.progress*100)+'%';
-  el('evoPct').textContent=Math.round(S.progress*100)+'%';
-  el('epochLbl').textContent=EPOCHS[curEpoch()].name;
-  el('evolveBtn').classList.toggle('glow',p.dna>=12);
-}
-const mini=el('mini'),mctx=mini.getContext('2d');
-function drawMini(){
-  mini.width=120;mini.height=120;mctx.clearRect(0,0,120,120);
-  const sc=120/WORLD;
-  mctx.fillStyle='rgba(95,224,138,.5)';
-  for(const f of S.food)if(f.type==='plant'){mctx.fillRect(f.x*sc,f.y*sc,1,1);}
-  for(const c of S.creatures){const pr=radiusOf(S.player.mass),cr=radiusOf(c.mass);
-    mctx.fillStyle=cr>pr*1.12?'#f0556b':'#ffd86b';mctx.fillRect(c.x*sc-1,c.y*sc-1,3,3);}
-  const p=S.player;mctx.fillStyle='#36e0c8';
-  mctx.beginPath();mctx.arc(p.x*sc,p.y*sc,3,0,TAU);mctx.fill();
-}
+    var canvas = document.getElementById("scene");
+    var ctx = canvas.getContext("2d", { alpha: false });
+    var app = document.getElementById("app");
+    var els = {
+      seedLine: document.getElementById("seedLine"),
+      hudStage: document.getElementById("hudStage"),
+      hudDna: document.getElementById("hudDna"),
+      hudEnergy: document.getElementById("hudEnergy"),
+      hudHealth: document.getElementById("hudHealth"),
+      hudLife: document.getElementById("hudLife"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      exportBtn: document.getElementById("exportBtn"),
+      importBtn: document.getElementById("importBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      importFile: document.getElementById("importFile"),
+      toast: document.getElementById("toast"),
+      stageName: document.getElementById("stageName"),
+      stageTag: document.getElementById("stageTag"),
+      stageMeter: document.getElementById("stageMeter"),
+      goalLine: document.getElementById("goalLine"),
+      advanceBtn: document.getElementById("advanceBtn"),
+      geneList: document.getElementById("geneList"),
+      speedBtn: document.getElementById("speedBtn"),
+      huntBtn: document.getElementById("huntBtn"),
+      log: document.getElementById("log")
+    };
 
-/* ---- toasts ---- */
-let toasts=[];
-function toast(msg){
-  const d=document.createElement('div');d.className='tmsg';d.textContent=msg;
-  el('toast').appendChild(d);requestAnimationFrame(()=>d.classList.add('show'));
-  setTimeout(()=>{d.classList.remove('show');setTimeout(()=>d.remove(),300);},1800);
-}
+    var input = {
+      keys: Object.create(null),
+      pointer: false,
+      targetX: 0,
+      targetY: 0,
+      pulse: 0
+    };
+    var view = {
+      w: 1,
+      h: 1,
+      dpr: 1,
+      camX: WORLD_W / 2,
+      camY: WORLD_H / 2,
+      zoom: 1,
+      dirty: true
+    };
+    var lastFrame = 0;
+    var acc = 0;
+    var uiClock = 0;
+    var toastUntil = 0;
+    var state = load();
 
-/* ============================ 7. INPUT =================================== */
-let pointerActive=false;
-function setTargetFromClient(cx,cy){
-  if(!S)return;const z=S.cam.zoom;
-  S.target.x=clamp((cx-VW/2)/z+S.cam.x,0,WORLD);
-  S.target.y=clamp((cy-VH/2)/z+S.cam.y,0,WORLD);
-}
-cv.addEventListener('mousemove',e=>{setTargetFromClient(e.clientX,e.clientY);});
-cv.addEventListener('mousedown',e=>{if(!S)return;S.boosting=true;setTargetFromClient(e.clientX,e.clientY);});
-window.addEventListener('mouseup',()=>{if(S)S.boosting=false;});
-cv.addEventListener('touchstart',e=>{if(!S)return;e.preventDefault();const t=e.touches[0];setTargetFromClient(t.clientX,t.clientY);S.boosting=true;pointerActive=true;},{passive:false});
-cv.addEventListener('touchmove',e=>{if(!S)return;e.preventDefault();const t=e.touches[0];setTargetFromClient(t.clientX,t.clientY);},{passive:false});
-cv.addEventListener('touchend',e=>{if(!S)return;e.preventDefault();S.boosting=false;pointerActive=false;},{passive:false});
-window.addEventListener('keydown',e=>{
-  if(e.key==='e'||e.key==='E')toggleEditor();
-  if(e.key==='p'||e.key==='P'||e.key==='Escape')togglePause();
-  if(!S)return;                                        // ignore game keys on the menu (S null)
-  if(e.code==='Space'){S.boosting=true;e.preventDefault();}
-  // WASD steer relative to player
-  if('wasd'.includes(e.key.toLowerCase())){const p=S.player,d=200;
-    if(e.key==='w')S.target={x:p.x,y:p.y-d};if(e.key==='s')S.target={x:p.x,y:p.y+d};
-    if(e.key==='a')S.target={x:p.x-d,y:p.y};if(e.key==='d')S.target={x:p.x+d,y:p.y};}
-});
-window.addEventListener('keyup',e=>{if(S&&e.code==='Space')S.boosting=false;});
-
-/* ============================ 8. EDITOR ================================== */
-const edcv=el('edCanvas'),edctx=edcv.getContext('2d');
-let edSelSlot=-1, edSelMouth=false;
-function openEditor(){
-  if(!S||S.mode!=='play')return;
-  S.paused=true; el('editor').classList.add('on'); edSelSlot=-1; edSelMouth=false;
-  buildPartList(); drawEditor();
-}
-function closeEditor(){el('editor').classList.remove('on');if(S)S.paused=false;}
-function toggleEditor(){el('editor').classList.contains('on')?closeEditor():openEditor();}
-
-function buildPartList(){
-  const host=el('parts');host.innerHTML='';
-  const cats=[['mouth','Mouth (defines diet)'],['move','Movement'],['attack','Offense'],['defense','Defense']];
-  for(const[cat,label]of cats){
-    const h=document.createElement('div');h.className='pcat';h.textContent=label;host.appendChild(h);
-    for(const key of PART_ORDER){const pt=PARTS[key];if(pt.cat!==cat)continue;
-      const owned = cat==='mouth' ? S.player.mouth===key : S.player.slots.includes(key);
-      const afford = S.player.dna>=pt.dna;
-      const row=document.createElement('div');
-      row.className='part'+(owned&&cat==='mouth'?' owned':'')+(!afford&&!owned?' cant':'');
-      row.innerHTML=`<div class="pic">${pt.icon}</div><div class="pinfo"><div class="pname">${pt.name}</div><div class="pdesc">${pt.desc}</div></div><div class="pcost">${pt.dna===0?'free':pt.dna+' DNA'}</div>`;
-      row.onclick=()=>pickPart(key);
-      host.appendChild(row);
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
     }
-  }
-  el('edDnaLbl').textContent=Math.round(S.player.dna);
-}
-function pickPart(key){
-  const pt=PARTS[key],p=S.player;
-  if(pt.cat==='mouth'){
-    if(p.mouth===key)return;
-    if(p.dna<pt.dna){toast('Need '+pt.dna+' DNA');return;}
-    p.dna-=pt.dna; p.mouth=key; syncPlayer(); buildPartList(); drawEditor();
-    toast('🧬 '+pt.name); return;
-  }
-  // non-mouth: needs a selected slot
-  if(edSelSlot<0){toast('Tap a body slot first');return;}
-  if(p.dna<pt.dna){toast('Need '+pt.dna+' DNA');return;}
-  p.dna-=pt.dna; p.slots[edSelSlot]=key; syncPlayer();
-  edSelSlot=-1; buildPartList(); drawEditor(); toast('🧬 '+pt.name+' attached');
-}
-function drawEditor(){
-  const W=300,cx=W/2,cy=W/2,R=72;
-  edctx.clearRect(0,0,W,W);
-  // body
-  edctx.save();edctx.translate(cx,cy);
-  drawEditorCell(R);
-  edctx.restore();
-  // slots
-  for(let i=0;i<SLOTS;i++){const a=(i/SLOTS)*TAU;const x=cx+Math.cos(a)*R*1.18,y=cy+Math.sin(a)*R*1.18;
-    const occ=S.player.slots[i];
-    edctx.beginPath();edctx.arc(x,y,13,0,TAU);
-    edctx.fillStyle=i===edSelSlot?'rgba(56,189,248,.9)':occ?'rgba(34,211,168,.85)':'rgba(255,255,255,.12)';
-    edctx.fill();edctx.lineWidth=2;edctx.strokeStyle=i===edSelSlot?'#7cc8ff':'rgba(255,255,255,.4)';edctx.stroke();
-    if(occ){edctx.fillStyle='#03201a';edctx.font='13px system-ui';edctx.textAlign='center';edctx.textBaseline='middle';
-      edctx.fillText(PARTS[occ].icon,x,y);}
-    else{edctx.fillStyle='rgba(255,255,255,.5)';edctx.font='16px system-ui';edctx.textAlign='center';edctx.textBaseline='middle';edctx.fillText('+',x,y);}
-  }
-}
-function drawEditorCell(R){
-  const p=S.player;
-  edctx.save();
-  for(let i=0;i<p.slots.length;i++){const k=p.slots[i];if(!k)continue;const a=(i/SLOTS)*TAU;
-    edctx.save();edctx.rotate(a);edctx.translate(R,0);
-    if(PARTS[k].cat==='attack'){edctx.fillStyle='#e9f5f2';edctx.beginPath();edctx.moveTo(0,-4);edctx.lineTo(20,0);edctx.lineTo(0,4);edctx.fill();}
-    if(PARTS[k].cat==='move'){edctx.strokeStyle=COL.player;edctx.lineWidth=2.5;edctx.beginPath();edctx.moveTo(0,0);edctx.lineTo(22,6);edctx.stroke();}
-    if(PARTS[k].cat==='defense'){edctx.fillStyle='rgba(180,220,255,.5)';edctx.beginPath();edctx.arc(-6,0,14,-1.1,1.1);edctx.fill();}
-    edctx.restore();}
-  edctx.restore();
-  const grd=edctx.createRadialGradient(0,0,R*0.2,0,0,R);grd.addColorStop(0,COL.playerCore);grd.addColorStop(1,COL.player);
-  edctx.beginPath();edctx.arc(0,0,R,0,TAU);edctx.fillStyle=grd;edctx.fill();
-  edctx.lineWidth=2.5;edctx.strokeStyle=COL.playerCore;edctx.stroke();
-  edctx.beginPath();edctx.arc(R*0.1,0,R*0.32,0,TAU);edctx.fillStyle=COL.playerCore;edctx.globalAlpha=0.5;edctx.fill();edctx.globalAlpha=1;
-  // mouth indicator (front = +x)
-  const m=PARTS[p.mouth];edctx.save();edctx.translate(R*0.7,0);
-  if(m.diet==='carn'||m.diet==='omni'){edctx.fillStyle='#3a0d12';edctx.beginPath();edctx.arc(0,0,R*0.26,-0.9,0.9);edctx.lineTo(0,0);edctx.fill();}
-  else{edctx.strokeStyle='#0a3a1c';edctx.lineWidth=R*0.12;edctx.beginPath();edctx.arc(0,0,R*0.22,-0.7,0.7);edctx.stroke();}
-  edctx.restore();
-}
-// click a slot in the editor canvas
-function edPick(cx,cy){
-  const rect=edcv.getBoundingClientRect();const sc=300/rect.width;
-  const x=(cx-rect.left)*sc, y=(cy-rect.top)*sc, W=300,c=W/2,R=72;
-  // mouth (center)
-  if(dist2(x,y,c,c)<(R*0.6)*(R*0.6)){edSelSlot=-1;toast('Pick a mouth from the list');drawEditor();return;}
-  for(let i=0;i<SLOTS;i++){const a=(i/SLOTS)*TAU;const sx=c+Math.cos(a)*R*1.18,sy=c+Math.sin(a)*R*1.18;
-    if(dist2(x,y,sx,sy)<16*16){
-      if(S.player.slots[i]){ // remove with half refund
-        const ref=Math.round((PARTS[S.player.slots[i]].dna||0)*0.5);S.player.dna+=ref;S.player.slots[i]=null;syncPlayer();
-        toast(ref>0?('Removed · +'+ref+' DNA'):'Removed');edSelSlot=-1;buildPartList();
-      } else {edSelSlot=(edSelSlot===i?-1:i);}
-      drawEditor();return;
+
+    function finite(v, fallback, min, max) {
+      v = Number(v);
+      if (!Number.isFinite(v)) return fallback;
+      return clamp(v, min, max);
     }
+
+    function clone(value) {
+      return JSON.parse(JSON.stringify(value));
+    }
+
+    function hashString(text) {
+      var h = 2166136261 >>> 0;
+      text = String(text || "seed");
+      for (var i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return h || 1;
+    }
+
+    function rng01(s) {
+      // The sim owns randomness as state so a saved world resumes the same future.
+      s.rng = (s.rng + 0x6D2B79F5) >>> 0;
+      var t = s.rng;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+
+    function det01(x, y, salt) {
+      var h = Math.imul((x | 0) + 374761393, 668265263) ^ Math.imul((y | 0) + 144269504, 2246822519) ^ hashString(salt);
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    }
+
+    function defaultGenes() {
+      var genes = {};
+      for (var i = 0; i < GENES.length; i++) genes[GENES[i].key] = GENES[i].base;
+      return genes;
+    }
+
+    function makeState(seed) {
+      seed = seed || ("spore-" + (Date.now() % 100000000).toString(36));
+      var hue = Math.floor(90 + (hashString(seed) % 210));
+      return {
+        v: SCHEMA,
+        seed: seed,
+        rng: hashString(seed),
+        tick: 0,
+        dna: 7,
+        totalDna: 7,
+        stage: 0,
+        paused: false,
+        speed: 1,
+        nextId: 1,
+        player: {
+          x: WORLD_W / 2,
+          y: WORLD_H / 2,
+          vx: 0,
+          vy: 0,
+          energy: 78,
+          health: 100,
+          age: 0,
+          hue: hue
+        },
+        genes: defaultGenes(),
+        world: {
+          entities: [],
+          particles: [],
+          events: ["Awake in the warm dark."]
+        },
+        stats: {
+          eaten: 0,
+          defeated: 0,
+          bonded: 0,
+          discoveries: 0,
+          ascensions: 0
+        }
+      };
+    }
+
+    function normalize(raw) {
+      var base = makeState(raw && typeof raw.seed === "string" ? raw.seed.slice(0, 48) : undefined);
+      if (!raw || typeof raw !== "object") return base;
+      base.v = SCHEMA;
+      base.rng = finite(raw.rng, base.rng, 1, 4294967295) >>> 0;
+      base.tick = Math.floor(finite(raw.tick, 0, 0, 1e9));
+      base.dna = finite(raw.dna, base.dna, 0, 9999);
+      base.totalDna = finite(raw.totalDna, Math.max(base.dna, 7), 0, 999999);
+      base.totalDna = Math.max(base.totalDna, base.dna);
+      base.stage = Math.floor(finite(raw.stage, 0, 0, STAGES.length - 1));
+      base.paused = Boolean(raw.paused);
+      base.speed = finite(raw.speed, 1, 0.5, 3);
+      base.nextId = Math.floor(finite(raw.nextId, 1, 1, 99999999));
+      if (raw.player && typeof raw.player === "object") {
+        base.player.x = finite(raw.player.x, base.player.x, 40, WORLD_W - 40);
+        base.player.y = finite(raw.player.y, base.player.y, 40, WORLD_H - 40);
+        base.player.vx = finite(raw.player.vx, 0, -20, 20);
+        base.player.vy = finite(raw.player.vy, 0, -20, 20);
+        base.player.energy = finite(raw.player.energy, 78, 0, 120);
+        base.player.health = finite(raw.player.health, 100, 0, 120);
+        base.player.age = finite(raw.player.age, 0, 0, 1e9);
+        base.player.hue = finite(raw.player.hue, base.player.hue, 0, 359);
+      }
+      if (raw.genes && typeof raw.genes === "object") {
+        for (var i = 0; i < GENES.length; i++) {
+          var g = GENES[i];
+          base.genes[g.key] = Math.floor(finite(raw.genes[g.key], base.genes[g.key], g.base, g.max));
+        }
+      }
+      if (raw.stats && typeof raw.stats === "object") {
+        Object.keys(base.stats).forEach(function (k) {
+          base.stats[k] = Math.floor(finite(raw.stats[k], 0, 0, 999999));
+        });
+      }
+      if (raw.world && typeof raw.world === "object") {
+        if (Array.isArray(raw.world.entities)) {
+          base.world.entities = raw.world.entities.slice(0, MAX_ENTITIES).map(normalizeEntity).filter(Boolean);
+        }
+        if (Array.isArray(raw.world.events)) {
+          base.world.events = raw.world.events.slice(-5).map(function (x) { return String(x).slice(0, 90); });
+        }
+      }
+      if (!base.world.entities.length) seedWorld(base, true);
+      return base;
+    }
+
+    function normalizeEntity(e) {
+      if (!e || typeof e !== "object") return null;
+      var kind = String(e.kind || "food");
+      if (!/^(food|prey|rival|alpha|pod|relic|bloom)$/.test(kind)) kind = "food";
+      return {
+        id: Math.floor(finite(e.id, 0, 0, 99999999)),
+        kind: kind,
+        x: finite(e.x, WORLD_W / 2, 0, WORLD_W),
+        y: finite(e.y, WORLD_H / 2, 0, WORLD_H),
+        vx: finite(e.vx, 0, -16, 16),
+        vy: finite(e.vy, 0, -16, 16),
+        r: finite(e.r, 8, 3, 80),
+        hue: finite(e.hue, 140, 0, 359),
+        hp: finite(e.hp, 1, 0, 200),
+        age: finite(e.age, 0, 0, 999999),
+        mood: finite(e.mood, 0, -2, 2)
+      };
+    }
+
+    function load() {
+      try {
+        return normalize(JSON.parse(localStorage.getItem(LS_KEY)));
+      } catch (err) {
+        return makeState();
+      }
+    }
+
+    function persist() {
+      if (SELFTEST_MODE) return;
+      try {
+        var out = clone(state);
+        out.world.particles = [];
+        localStorage.setItem(LS_KEY, JSON.stringify(out));
+      } catch (err) {
+        note("Storage is blocked; this run stays in memory.");
+      }
+    }
+
+    function note(text) {
+      text = String(text || "").slice(0, 110);
+      if (!text) return;
+      state.world.events.push(text);
+      state.world.events = state.world.events.slice(-5);
+      els.toast.textContent = text;
+      els.toast.classList.add("show");
+      toastUntil = performance.now() + 2400;
+      view.dirty = true;
+    }
+
+    function stage() {
+      return STAGES[clamp(state.stage, 0, STAGES.length - 1)];
+    }
+
+    function geneDef(key) {
+      for (var i = 0; i < GENES.length; i++) if (GENES[i].key === key) return GENES[i];
+      return GENES[0];
+    }
+
+    function geneCost(key) {
+      var def = geneDef(key);
+      var level = state.genes[key] || 0;
+      return 4 + level * level + def.unlock * 5 + Math.floor(level * 1.8);
+    }
+
+    function playerRadius(s) {
+      return 15 + s.genes.body * 2.4 + s.stage * 1.2;
+    }
+
+    function playerPower(s) {
+      return 1 + s.genes.jaws * 1.4 + s.genes.body * .42 + s.genes.mind * .35 + s.stage * .8;
+    }
+
+    function addDna(amount, label) {
+      amount = Math.max(0, Math.round(amount));
+      if (!amount) return;
+      state.dna += amount;
+      state.totalDna += amount;
+      if (label) note("+" + amount + " DNA: " + label);
+    }
+
+    function addParticle(x, y, hue, n, speed) {
+      var list = state.world.particles;
+      for (var i = 0; i < n && list.length < MAX_PARTICLES; i++) {
+        var a = rng01(state) * Math.PI * 2;
+        var v = (rng01(state) * .7 + .25) * speed;
+        list.push({
+          x: x,
+          y: y,
+          vx: Math.cos(a) * v,
+          vy: Math.sin(a) * v,
+          life: 18 + rng01(state) * 22,
+          hue: hue
+        });
+      }
+    }
+
+    function seedWorld(s, quiet) {
+      s.world.entities = [];
+      for (var i = 0; i < 64; i++) spawnEntity(s, "food");
+      for (var j = 0; j < 18; j++) spawnEntity(s, "prey");
+      for (var k = 0; k < 6; k++) spawnEntity(s, s.stage >= 2 ? "rival" : "pod");
+      if (s.stage >= 1) for (var r = 0; r < 5; r++) spawnEntity(s, "relic");
+      if (s.stage >= 3) for (var p = 0; p < 4; p++) spawnEntity(s, "alpha");
+      if (!quiet) note("The world answers with new pressure.");
+    }
+
+    function spawnEntity(s, kind) {
+      if (s.world.entities.length >= MAX_ENTITIES) return;
+      var near = rng01(s) < .58;
+      var angle = rng01(s) * Math.PI * 2;
+      var dist = near ? 260 + rng01(s) * 680 : rng01(s) * Math.max(WORLD_W, WORLD_H);
+      var px = s.player ? s.player.x : WORLD_W / 2;
+      var py = s.player ? s.player.y : WORLD_H / 2;
+      var x = clamp(px + Math.cos(angle) * dist, 35, WORLD_W - 35);
+      var y = clamp(py + Math.sin(angle) * dist, 35, WORLD_H - 35);
+      var hueBase = [132, 188, 8, 338, 196][s.stage] || 132;
+      var e = {
+        id: s.nextId++,
+        kind: kind,
+        x: x,
+        y: y,
+        vx: (rng01(s) - .5) * 1.4,
+        vy: (rng01(s) - .5) * 1.4,
+        r: 8,
+        hue: (hueBase + (rng01(s) * 90 - 45) + 360) % 360,
+        hp: 1,
+        age: rng01(s) * 60,
+        mood: rng01(s) * 2 - 1
+      };
+      if (kind === "food") { e.r = 5 + rng01(s) * 7; e.hp = 1; }
+      if (kind === "prey") { e.r = 9 + rng01(s) * 8; e.hp = 6 + s.stage * 3; e.hue = 52 + rng01(s) * 34; }
+      if (kind === "rival") { e.r = 15 + rng01(s) * 11; e.hp = 18 + s.stage * 10; e.hue = 350 + rng01(s) * 16; }
+      if (kind === "alpha") { e.r = 24 + rng01(s) * 15; e.hp = 55 + s.stage * 22; e.hue = 286 + rng01(s) * 40; }
+      if (kind === "pod") { e.r = 12 + rng01(s) * 8; e.hp = 14; e.hue = 185 + rng01(s) * 30; }
+      if (kind === "relic") { e.r = 12 + rng01(s) * 8; e.hp = 1; e.hue = 44 + rng01(s) * 28; }
+      if (kind === "bloom") { e.r = 18 + rng01(s) * 18; e.hp = 1; e.hue = 128 + rng01(s) * 80; }
+      s.world.entities.push(e);
+    }
+
+    function neededKind() {
+      var roll = rng01(state);
+      if (state.stage >= 4 && roll < .12) return "bloom";
+      if (state.stage >= 3 && roll < .17) return "alpha";
+      if (state.stage >= 2 && roll < .30) return "rival";
+      if (roll < .50) return "prey";
+      if (roll < .63) return "pod";
+      if (state.stage >= 1 && roll < .72) return "relic";
+      return "food";
+    }
+
+    function update() {
+      if (state.paused) return;
+      state.tick++;
+      var s = state;
+      var p = s.player;
+      var g = s.genes;
+      var radius = playerRadius(s);
+      var ax = 0;
+      var ay = 0;
+      if (input.keys.ArrowLeft || input.keys.a) ax -= 1;
+      if (input.keys.ArrowRight || input.keys.d) ax += 1;
+      if (input.keys.ArrowUp || input.keys.w) ay -= 1;
+      if (input.keys.ArrowDown || input.keys.s) ay += 1;
+      if (input.pointer) {
+        var pdx = input.targetX - p.x;
+        var pdy = input.targetY - p.y;
+        var len = Math.hypot(pdx, pdy) || 1;
+        if (len > radius * .8) {
+          ax += pdx / len;
+          ay += pdy / len;
+        }
+      }
+      var mag = Math.hypot(ax, ay) || 1;
+      ax /= mag;
+      ay /= mag;
+      var drag = .90 - Math.min(.18, g.speed * .012 + g.legs * .01);
+      var thrust = (.155 + g.speed * .023 + g.legs * .018 + s.stage * .006) * (p.energy > 12 ? 1 : .55);
+      p.vx = clamp(p.vx * drag + ax * thrust, -8, 8);
+      p.vy = clamp(p.vy * drag + ay * thrust, -8, 8);
+      p.x = clamp(p.x + p.vx * 11, radius, WORLD_W - radius);
+      p.y = clamp(p.y + p.vy * 11, radius, WORLD_H - radius);
+      p.age += FIXED_DT * s.speed;
+      p.energy = clamp(p.energy - (.014 + g.body * .002 + Math.hypot(p.vx, p.vy) * .0025) + g.lungs * .002, 0, 120);
+      if (p.energy < 3) p.health = clamp(p.health - .032, 0, 120);
+      if (p.energy > 55 && p.health < 100) p.health = clamp(p.health + .015 + g.armor * .003, 0, 100);
+      if (input.pulse > 0) input.pulse--;
+      updateEntities(s, radius);
+      updateParticles(s);
+      maintainPopulation(s);
+      if (p.health <= 0) rebirth();
+      if (s.tick % SAVE_EVERY_TICKS === 0) persist();
+      view.dirty = true;
+    }
+
+    function updateEntities(s, radius) {
+      var p = s.player;
+      var power = playerPower(s);
+      var sense = 190 + s.genes.senses * 58 + input.pulse * 7;
+      var alive = [];
+      for (var i = 0; i < s.world.entities.length; i++) {
+        var e = s.world.entities[i];
+        e.age += FIXED_DT * s.speed;
+        var dx = p.x - e.x;
+        var dy = p.y - e.y;
+        var d2 = dx * dx + dy * dy;
+        var d = Math.sqrt(d2) || 1;
+        var nx = dx / d;
+        var ny = dy / d;
+        if (e.kind === "prey") {
+          var flee = d < sense ? -0.055 : 0;
+          e.vx = e.vx * .94 + nx * flee + Math.sin((s.tick + e.id) * .021) * .016;
+          e.vy = e.vy * .94 + ny * flee + Math.cos((s.tick + e.id) * .019) * .016;
+        } else if (e.kind === "rival" || e.kind === "alpha") {
+          var chase = d < sense * (e.kind === "alpha" ? 1.25 : .85) ? .045 + s.stage * .006 : 0;
+          e.vx = e.vx * .96 + nx * chase;
+          e.vy = e.vy * .96 + ny * chase;
+        } else if (e.kind === "pod") {
+          var orbit = d < sense ? .035 : 0;
+          e.vx = e.vx * .95 + (-ny * .5 - nx * .2) * orbit;
+          e.vy = e.vy * .95 + (nx * .5 - ny * .2) * orbit;
+        } else {
+          e.vx = e.vx * .92 + Math.sin((s.tick + e.id) * .017) * .008;
+          e.vy = e.vy * .92 + Math.cos((s.tick + e.id) * .013) * .008;
+        }
+        e.x = clamp(e.x + e.vx * 8, e.r, WORLD_W - e.r);
+        e.y = clamp(e.y + e.vy * 8, e.r, WORLD_H - e.r);
+        if (d < radius + e.r) {
+          collide(e, d, nx, ny, power);
+        }
+        if (e.hp > 0 && e.age < 900) alive.push(e);
+      }
+      s.world.entities = alive;
+    }
+
+    function collide(e, d, nx, ny, power) {
+      var p = state.player;
+      var g = state.genes;
+      if (e.kind === "food" || e.kind === "bloom") {
+        e.hp = 0;
+        var gain = e.kind === "bloom" ? 5 + state.stage : 1 + Math.floor(e.r / 6);
+        p.energy = clamp(p.energy + 10 + e.r * .7, 0, 120);
+        state.stats.eaten++;
+        addDna(gain, e.kind === "bloom" ? "orbit bloom" : "nutrient bloom");
+        addParticle(e.x, e.y, e.hue, 12, 2.2);
+      } else if (e.kind === "relic") {
+        e.hp = 0;
+        state.stats.discoveries++;
+        addDna(3 + g.mind + state.stage, "old bone memory");
+        addParticle(e.x, e.y, e.hue, 18, 2.4);
+      } else if (e.kind === "pod") {
+        if (g.social + g.senses + state.stage >= 4 || input.pulse > 0) {
+          e.hp = 0;
+          state.stats.bonded++;
+          p.energy = clamp(p.energy + 12, 0, 120);
+          addDna(2 + g.social, "pod bond");
+          addParticle(e.x, e.y, e.hue, 16, 2);
+        } else {
+          bump(e, nx, ny, .55);
+        }
+      } else {
+        var attack = power + Math.max(0, Math.hypot(p.vx, p.vy) - 1) * .7;
+        var hazard = e.kind === "alpha" ? 2.8 + state.stage * .6 : 1.35 + state.stage * .38;
+        e.hp -= attack;
+        bump(e, nx, ny, .8);
+        var mitigated = Math.max(.2, hazard - g.armor * .24 - g.body * .08);
+        p.health = clamp(p.health - mitigated, 0, 120);
+        p.energy = clamp(p.energy - .5, 0, 120);
+        if (e.hp <= 0) {
+          state.stats.defeated++;
+          p.energy = clamp(p.energy + 24 + e.r, 0, 120);
+          addDna(e.kind === "alpha" ? 12 + state.stage * 2 : 5 + state.stage, e.kind === "alpha" ? "alpha defeated" : "rival defeated");
+          addParticle(e.x, e.y, e.hue, e.kind === "alpha" ? 30 : 18, 3.1);
+        }
+      }
+    }
+
+    function bump(e, nx, ny, force) {
+      e.vx -= nx * force;
+      e.vy -= ny * force;
+      state.player.vx += nx * force * .08;
+      state.player.vy += ny * force * .08;
+    }
+
+    function updateParticles(s) {
+      var next = [];
+      for (var i = 0; i < s.world.particles.length; i++) {
+        var q = s.world.particles[i];
+        q.x += q.vx * 7;
+        q.y += q.vy * 7;
+        q.vx *= .94;
+        q.vy *= .94;
+        q.life -= 1;
+        if (q.life > 0) next.push(q);
+      }
+      s.world.particles = next;
+    }
+
+    function maintainPopulation(s) {
+      if (s.world.entities.length < 76 && s.tick % 3 === 0) spawnEntity(s, neededKind());
+      if (s.stage >= 4 && s.tick % 70 === 0) spawnEntity(s, "bloom");
+    }
+
+    function rebirth() {
+      state.player.health = 100;
+      state.player.energy = 64;
+      state.player.x = WORLD_W / 2 + (rng01(state) - .5) * 220;
+      state.player.y = WORLD_H / 2 + (rng01(state) - .5) * 220;
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.dna = Math.max(0, state.dna - 4);
+      seedWorld(state, true);
+      note("The line survives, smaller and stranger.");
+      persist();
+    }
+
+    function canAdvance() {
+      if (state.stage >= STAGES.length - 1) return false;
+      return state.totalDna >= STAGES[state.stage].next;
+    }
+
+    function advanceStage() {
+      if (!canAdvance()) {
+        note("More DNA pressure needed.");
+        return;
+      }
+      state.stage++;
+      state.stats.ascensions++;
+      state.player.energy = 100;
+      state.player.health = 100;
+      state.player.hue = (state.player.hue + 38 + state.stage * 11) % 360;
+      seedWorld(state, false);
+      note("Metamorphosis: " + stage().name + ".");
+      persist();
+      renderPanel();
+    }
+
+    function buyGene(key) {
+      var def = geneDef(key);
+      if (state.stage < def.unlock) {
+        note(def.name + " sleeps in a later world.");
+        return;
+      }
+      var level = state.genes[key] || 0;
+      if (level >= def.max) return;
+      var cost = geneCost(key);
+      if (state.dna < cost) {
+        note("DNA reserve too low.");
+        return;
+      }
+      state.dna -= cost;
+      state.genes[key] = level + 1;
+      state.player.energy = clamp(state.player.energy + 5, 0, 120);
+      addParticle(state.player.x, state.player.y, state.player.hue, 20, 2.8);
+      note(def.name + " +" + state.genes[key] + ".");
+      persist();
+      renderPanel();
+    }
+
+    function pulseWorld() {
+      input.pulse = 90 + state.genes.senses * 8;
+      state.player.energy = clamp(state.player.energy - 4, 0, 120);
+      note("The nearby world lights up.");
+    }
+
+    function cycleSpeed() {
+      var speeds = [1, 1.5, 2, 3, .5];
+      var idx = speeds.indexOf(state.speed);
+      state.speed = speeds[(idx + 1) % speeds.length];
+      els.speedBtn.textContent = state.speed + "x";
+      persist();
+    }
+
+    function resetWorld() {
+      var ok = confirm("Start a new seed?\n\nExport first if you want this lineage.");
+      if (!ok) return;
+      state = makeState();
+      seedWorld(state, true);
+      note("A clean seed opens.");
+      persist();
+      renderPanel();
+    }
+
+    function serializable() {
+      var out = clone(state);
+      out.world.particles = [];
+      return out;
+    }
+
+    function download(name, text) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(a.href);
+        a.remove();
+      }, 0);
+    }
+
+    function exportData() {
+      download("spore-2-backup.json", JSON.stringify(serializable(), null, 2));
+    }
+
+    function mergeState(incomingRaw) {
+      var incoming = normalize(incomingRaw);
+      var winner = incoming.totalDna > state.totalDna ? incoming : normalize(serializable());
+      var merged = normalize(winner);
+      for (var i = 0; i < GENES.length; i++) {
+        var k = GENES[i].key;
+        merged.genes[k] = Math.max(state.genes[k] || 0, incoming.genes[k] || 0);
+      }
+      merged.dna = Math.max(state.dna, incoming.dna);
+      merged.totalDna = Math.max(state.totalDna, incoming.totalDna);
+      merged.stage = Math.max(state.stage, incoming.stage);
+      Object.keys(merged.stats).forEach(function (k) {
+        merged.stats[k] = Math.max(state.stats[k] || 0, incoming.stats[k] || 0);
+      });
+      return normalize(merged);
+    }
+
+    function importData(file) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result || "{}"));
+          var merge = confirm("Import:\n\nOK = MERGE strongest lineage\nCancel = REPLACE this device");
+          state = merge ? mergeState(data) : normalize(data);
+          note("Lineage imported.");
+          persist();
+          renderPanel();
+        } catch (err) {
+          alert("Couldn't read that file.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resize() {
+      var rect = canvas.getBoundingClientRect();
+      var dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      var w = Math.max(1, Math.floor(rect.width * dpr));
+      var h = Math.max(1, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        view.w = rect.width;
+        view.h = rect.height;
+        view.dpr = dpr;
+        view.dirty = true;
+      }
+    }
+
+    function worldToScreen(x, y) {
+      return {
+        x: (x - view.camX) * view.zoom + view.w / 2,
+        y: (y - view.camY) * view.zoom + view.h / 2
+      };
+    }
+
+    function screenToWorld(x, y) {
+      return {
+        x: (x - view.w / 2) / view.zoom + view.camX,
+        y: (y - view.h / 2) / view.zoom + view.camY
+      };
+    }
+
+    function render(t) {
+      resize();
+      var st = stage();
+      var p = state.player;
+      var targetZoom = clamp(1.02 - state.stage * .055 + state.genes.senses * .012, .72, 1.16);
+      view.zoom += (targetZoom - view.zoom) * .04;
+      view.camX += (p.x - view.camX) * .075;
+      view.camY += (p.y - view.camY) * .075;
+      var dpr = view.dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBackground(st, t || 0);
+      drawWorld(st, t || 0);
+      drawEntities(t || 0);
+      drawCreature(p.x, p.y, state.genes, playerRadius(state), state.player.hue, t || 0, true);
+      drawParticles();
+      drawOverlay(t || 0);
+      if (performance.now() > toastUntil) els.toast.classList.remove("show");
+      view.dirty = false;
+    }
+
+    function drawBackground(st, t) {
+      var grd = ctx.createLinearGradient(0, 0, view.w, view.h);
+      grd.addColorStop(0, st.bg);
+      grd.addColorStop(.62, st.floor);
+      grd.addColorStop(1, "#020403");
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, view.w, view.h);
+      ctx.globalAlpha = .16;
+      var stars = state.stage >= 4 ? 90 : 28;
+      for (var i = 0; i < stars; i++) {
+        var sx = det01(i, state.seed.length, "sx") * view.w;
+        var sy = det01(i, state.seed.length, "sy") * view.h;
+        var rr = .7 + det01(i, 9, "sr") * (state.stage >= 4 ? 2.2 : 1.1);
+        ctx.fillStyle = state.stage >= 4 ? "#dff7ff" : st.accent;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawWorld(st, t) {
+      var cell = state.stage >= 4 ? 120 : 86;
+      var left = view.camX - view.w / (2 * view.zoom) - cell;
+      var right = view.camX + view.w / (2 * view.zoom) + cell;
+      var top = view.camY - view.h / (2 * view.zoom) - cell;
+      var bottom = view.camY + view.h / (2 * view.zoom) + cell;
+      var x0 = Math.floor(left / cell) * cell;
+      var y0 = Math.floor(top / cell) * cell;
+      for (var x = x0; x < right; x += cell) {
+        for (var y = y0; y < bottom; y += cell) {
+          var n = det01(Math.floor(x / cell), Math.floor(y / cell), state.seed + state.stage);
+          if (n < .34) continue;
+          var s = worldToScreen(x + cell / 2, y + cell / 2);
+          var size = cell * view.zoom * (.22 + n * .36);
+          ctx.globalAlpha = .08 + n * .08;
+          ctx.fillStyle = n > .72 ? st.accent : "#ffffff";
+          ctx.beginPath();
+          if (state.stage >= 2) {
+            ctx.rect(s.x - size * .5, s.y - size * .5, size, size * .18);
+          } else {
+            ctx.arc(s.x, s.y, size * .5, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawEntities(t) {
+      var ents = state.world.entities;
+      for (var i = 0; i < ents.length; i++) {
+        var e = ents[i];
+        var s = worldToScreen(e.x, e.y);
+        var r = e.r * view.zoom;
+        if (s.x < -80 || s.y < -80 || s.x > view.w + 80 || s.y > view.h + 80) continue;
+        var pulse = 1 + Math.sin(t * .005 + e.id) * .08;
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(Math.atan2(e.vy, e.vx) || 0);
+        ctx.globalAlpha = e.kind === "relic" ? .85 : .96;
+        ctx.fillStyle = "hsl(" + e.hue + " 78% " + (e.kind === "rival" || e.kind === "alpha" ? "58%" : "64%") + ")";
+        ctx.strokeStyle = "rgba(255,255,255,.38)";
+        ctx.lineWidth = Math.max(1, view.zoom);
+        ctx.beginPath();
+        if (e.kind === "food" || e.kind === "bloom") {
+          ctx.arc(0, 0, r * pulse, 0, Math.PI * 2);
+        } else if (e.kind === "relic") {
+          ctx.moveTo(0, -r * 1.1);
+          ctx.lineTo(r * .9, r * .7);
+          ctx.lineTo(-r * .9, r * .7);
+          ctx.closePath();
+        } else {
+          ctx.ellipse(0, 0, r * 1.22, r * .78, 0, 0, Math.PI * 2);
+        }
+        ctx.fill();
+        ctx.stroke();
+        if (e.kind === "rival" || e.kind === "alpha") {
+          ctx.fillStyle = "rgba(2,4,3,.7)";
+          ctx.beginPath();
+          ctx.arc(r * .48, -r * .16, Math.max(2, r * .13), 0, Math.PI * 2);
+          ctx.arc(r * .48, r * .16, Math.max(2, r * .13), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (e.kind === "pod") {
+          ctx.strokeStyle = "rgba(255,255,255,.28)";
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawCreature(x, y, genes, radius, hue, t, player) {
+      var s = worldToScreen(x, y);
+      var angle = Math.atan2(state.player.vy, state.player.vx);
+      if (!Number.isFinite(angle) || Math.hypot(state.player.vx, state.player.vy) < .1) angle = Math.sin(t * .001) * .2;
+      var r = radius * view.zoom;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(angle);
+      ctx.shadowColor = "hsla(" + hue + ", 90%, 60%, .32)";
+      ctx.shadowBlur = player ? 22 : 0;
+      var bodyN = 2 + Math.floor(genes.body / 2);
+      for (var i = bodyN; i >= 0; i--) {
+        var k = i / Math.max(1, bodyN);
+        ctx.fillStyle = "hsl(" + ((hue + i * 7) % 360) + " 72% " + (58 - i * 3) + "%)";
+        ctx.strokeStyle = "rgba(255,255,255,.28)";
+        ctx.lineWidth = Math.max(1, view.zoom * 1.4);
+        ctx.beginPath();
+        ctx.ellipse(-r * .32 * i, Math.sin(t * .006 + i) * r * .04, r * (1 - k * .08), r * (.68 - k * .04), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      var limbN = Math.min(8, 2 + genes.speed + genes.legs);
+      ctx.strokeStyle = "hsla(" + hue + ", 90%, 72%, .72)";
+      ctx.lineWidth = Math.max(2, r * .08);
+      ctx.lineCap = "round";
+      for (var l = 0; l < limbN; l++) {
+        var side = l % 2 ? 1 : -1;
+        var back = Math.floor(l / 2);
+        var bx = -r * (.12 + back * .18);
+        var wave = Math.sin(t * .01 + l) * r * .18;
+        ctx.beginPath();
+        ctx.moveTo(bx, side * r * .42);
+        ctx.quadraticCurveTo(bx - r * .22, side * (r * .9 + wave), bx + r * .36, side * (r * .86 - wave * .3));
+        ctx.stroke();
+      }
+      if (genes.jaws > 0) {
+        ctx.fillStyle = "#f7fff8";
+        for (var j = 0; j < Math.min(7, genes.jaws + 2); j++) {
+          var yy = (j - (genes.jaws + 1) / 2) * r * .13;
+          ctx.beginPath();
+          ctx.moveTo(r * .82, yy);
+          ctx.lineTo(r * (1.05 + genes.jaws * .025), yy + r * .06);
+          ctx.lineTo(r * .82, yy + r * .12);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      var eye = Math.max(2.2, r * (.09 + genes.senses * .008));
+      ctx.fillStyle = "#06110d";
+      ctx.beginPath();
+      ctx.arc(r * .45, -r * .22, eye, 0, Math.PI * 2);
+      ctx.arc(r * .45, r * .22, eye, 0, Math.PI * 2);
+      ctx.fill();
+      if (genes.social > 0) {
+        ctx.strokeStyle = "rgba(255,255,255,.28)";
+        ctx.lineWidth = Math.max(1, view.zoom);
+        for (var o = 0; o < genes.social; o++) {
+          ctx.beginPath();
+          ctx.arc(Math.cos(t * .001 + o) * r * 1.4, Math.sin(t * .001 + o) * r * 1.1, r * .12, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      if (genes.star > 0) {
+        ctx.strokeStyle = "rgba(157,216,255,.45)";
+        ctx.lineWidth = Math.max(1, view.zoom * 1.2);
+        ctx.beginPath();
+        ctx.arc(0, 0, r * (1.45 + genes.star * .12), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      var ps = state.world.particles;
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i];
+        var s = worldToScreen(p.x, p.y);
+        ctx.globalAlpha = clamp(p.life / 34, 0, 1);
+        ctx.fillStyle = "hsl(" + p.hue + " 92% 68%)";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, Math.max(1, view.zoom * 3.2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawOverlay(t) {
+      var p = state.player;
+      var st = stage();
+      var s = worldToScreen(p.x, p.y);
+      if (input.pointer) {
+        var target = worldToScreen(input.targetX, input.targetY);
+        ctx.strokeStyle = "rgba(255,255,255,.22)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.stroke();
+        ctx.strokeStyle = st.accent;
+        ctx.beginPath();
+        ctx.arc(target.x, target.y, 12 + Math.sin(t * .009) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (input.pulse > 0) {
+        ctx.strokeStyle = "rgba(98,216,240,.42)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, (90 + input.pulse * 4) * view.zoom, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      drawMiniMap();
+    }
+
+    function drawMiniMap() {
+      var w = 128;
+      var h = 94;
+      var x = view.w - w - 14;
+      var y = view.h - h - 14;
+      ctx.fillStyle = "rgba(3,8,7,.58)";
+      ctx.strokeStyle = "rgba(190,255,225,.24)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      roundedRect(ctx, x, y, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = stage().accent;
+      ctx.beginPath();
+      ctx.arc(x + state.player.x / WORLD_W * w, y + state.player.y / WORLD_H * h, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = .72;
+      for (var i = 0; i < state.world.entities.length; i += 4) {
+        var e = state.world.entities[i];
+        ctx.fillStyle = e.kind === "rival" || e.kind === "alpha" ? "#ff6f6f" : "#effff8";
+        ctx.fillRect(x + e.x / WORLD_W * w, y + e.y / WORLD_H * h, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function roundedRect(target, x, y, w, h, r) {
+      // Canvas roundRect is not universal; the fallback keeps old WebViews from blanking the whole render.
+      if (typeof target.roundRect === "function") {
+        target.roundRect(x, y, w, h, r);
+        return;
+      }
+      r = Math.min(r, w / 2, h / 2);
+      target.moveTo(x + r, y);
+      target.lineTo(x + w - r, y);
+      target.quadraticCurveTo(x + w, y, x + w, y + r);
+      target.lineTo(x + w, y + h - r);
+      target.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      target.lineTo(x + r, y + h);
+      target.quadraticCurveTo(x, y + h, x, y + h - r);
+      target.lineTo(x, y + r);
+      target.quadraticCurveTo(x, y, x + r, y);
+    }
+
+    function pct(v) {
+      return Math.round(v) + "%";
+    }
+
+    function renderHud() {
+      els.seedLine.textContent = state.seed;
+      els.hudStage.textContent = stage().name;
+      els.hudDna.textContent = Math.floor(state.dna) + " / " + Math.floor(state.totalDna);
+      els.hudEnergy.textContent = pct(state.player.energy);
+      els.hudHealth.textContent = pct(state.player.health);
+      els.hudLife.textContent = Math.floor(state.player.age) + "s";
+      els.pauseBtn.textContent = state.paused ? "▶" : "II";
+      els.speedBtn.textContent = state.speed + "x";
+    }
+
+    function renderPanel() {
+      var st = stage();
+      els.stageName.textContent = st.name;
+      els.stageTag.textContent = st.tag;
+      var next = STAGES[state.stage].next;
+      var prev = state.stage === 0 ? 0 : STAGES[state.stage - 1].next;
+      var progress = next === Infinity ? 1 : clamp((state.totalDna - prev) / (next - prev), 0, 1);
+      els.stageMeter.style.width = (progress * 100).toFixed(1) + "%";
+      els.goalLine.textContent = next === Infinity ? "Orbit pressure stable." : Math.max(0, Math.ceil(next - state.totalDna)) + " DNA to next body-plan.";
+      els.advanceBtn.disabled = !canAdvance();
+      els.advanceBtn.textContent = state.stage >= STAGES.length - 1 ? "Ascended" : "Metamorphose";
+      els.geneList.textContent = "";
+      for (var i = 0; i < GENES.length; i++) {
+        els.geneList.appendChild(geneNode(GENES[i]));
+      }
+      els.log.textContent = "";
+      state.world.events.slice().reverse().forEach(function (line) {
+        var div = document.createElement("div");
+        div.textContent = line;
+        els.log.appendChild(div);
+      });
+      renderHud();
+    }
+
+    function geneNode(def) {
+      var level = state.genes[def.key] || 0;
+      var row = document.createElement("div");
+      row.className = "gene";
+      var info = document.createElement("div");
+      var title = document.createElement("b");
+      title.textContent = def.name;
+      var desc = document.createElement("small");
+      desc.textContent = state.stage < def.unlock ? "unlocks: " + STAGES[def.unlock].name : def.desc;
+      var dots = document.createElement("div");
+      dots.className = "dots";
+      for (var i = 0; i < def.max; i++) {
+        var dot = document.createElement("i");
+        if (i < level) dot.className = "on";
+        dots.appendChild(dot);
+      }
+      info.appendChild(title);
+      info.appendChild(desc);
+      info.appendChild(dots);
+      var button = document.createElement("button");
+      var cost = geneCost(def.key);
+      button.textContent = level >= def.max ? "max" : "+" + cost;
+      button.disabled = level >= def.max || state.stage < def.unlock || state.dna < cost;
+      button.addEventListener("click", function (key) {
+        return function () { buyGene(key); };
+      }(def.key));
+      row.appendChild(info);
+      row.appendChild(button);
+      return row;
+    }
+
+    function frame(ts) {
+      requestAnimationFrame(frame);
+      if (!lastFrame) lastFrame = ts;
+      var dt = Math.min(.25, (ts - lastFrame) / 1000);
+      lastFrame = ts;
+      acc += dt * 30 * state.speed;
+      var steps = 0;
+      while (acc >= 1 && steps < 36) {
+        update();
+        acc--;
+        steps++;
+      }
+      if (steps >= 36) acc = 0;
+      uiClock += dt;
+      if (uiClock > .18) {
+        uiClock = 0;
+        renderHud();
+        if (view.dirty) renderPanel();
+      }
+      render(ts);
+    }
+
+    function keyName(e) {
+      return e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    }
+
+    function wire() {
+      window.addEventListener("resize", function () { resize(); render(performance.now()); });
+      window.addEventListener("keydown", function (e) {
+        input.keys[keyName(e)] = true;
+        if (e.key === " " || e.key === "Spacebar") {
+          e.preventDefault();
+          state.paused = !state.paused;
+          persist();
+          renderHud();
+        }
+      });
+      window.addEventListener("keyup", function (e) { input.keys[keyName(e)] = false; });
+      canvas.addEventListener("pointerdown", function (e) {
+        canvas.setPointerCapture(e.pointerId);
+        setPointer(e);
+        input.pointer = true;
+      });
+      canvas.addEventListener("pointermove", function (e) { if (input.pointer) setPointer(e); });
+      canvas.addEventListener("pointerup", function (e) {
+        setPointer(e);
+        input.pointer = false;
+      });
+      canvas.addEventListener("pointercancel", function () { input.pointer = false; });
+      els.pauseBtn.addEventListener("click", function () {
+        state.paused = !state.paused;
+        persist();
+        renderHud();
+      });
+      els.exportBtn.addEventListener("click", exportData);
+      els.importBtn.addEventListener("click", function () { els.importFile.click(); });
+      els.importFile.addEventListener("change", function () {
+        if (els.importFile.files && els.importFile.files[0]) importData(els.importFile.files[0]);
+        els.importFile.value = "";
+      });
+      els.resetBtn.addEventListener("click", resetWorld);
+      els.advanceBtn.addEventListener("click", advanceStage);
+      els.speedBtn.addEventListener("click", cycleSpeed);
+      els.huntBtn.addEventListener("click", pulseWorld);
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "hidden") persist();
+      });
+    }
+
+    function setPointer(e) {
+      var rect = canvas.getBoundingClientRect();
+      var w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+      input.targetX = clamp(w.x, 0, WORLD_W);
+      input.targetY = clamp(w.y, 0, WORLD_H);
+    }
+
+    function runSelfTest() {
+      var logs = [];
+      var failures = 0;
+      function check(ok, name) {
+        logs.push((ok ? "PASS: " : "FAIL: ") + name);
+        if (!ok) failures++;
+      }
+      var a = makeState("same-seed");
+      var b = makeState("same-seed");
+      check(rng01(a) === rng01(b), "seeded rng repeats");
+      var n = normalize({ seed: "bad", player: { x: Infinity, health: -10 }, genes: { jaws: 99 } });
+      check(Number.isFinite(n.player.x) && n.player.health >= 0 && n.genes.jaws <= geneDef("jaws").max, "normalize clamps bad state");
+      var old = state;
+      state = makeState("test-run");
+      seedWorld(state, true);
+      var startDna = state.dna;
+      state.world.entities.push({ id: 999, kind: "food", x: state.player.x, y: state.player.y, vx: 0, vy: 0, r: 10, hue: 120, hp: 1, age: 0, mood: 0 });
+      update();
+      check(state.dna > startDna, "collision awards DNA");
+      for (var i = 0; i < 240; i++) update();
+      var finiteWorld = Number.isFinite(state.player.x) && Number.isFinite(state.player.y) && state.world.entities.every(function (e) {
+        return Number.isFinite(e.x) && Number.isFinite(e.y) && Number.isFinite(e.hp);
+      });
+      check(finiteWorld, "240 ticks stay finite");
+      state.dna = 100;
+      var before = state.genes.speed;
+      buyGene("speed");
+      check(state.genes.speed === before + 1, "gene purchase mutates genome");
+      state = old;
+      document.body.innerHTML = "<main class='selftest'><pre id='selftest'></pre></main>";
+      document.getElementById("selftest").textContent = logs.join("\n") + "\n\nSELFTEST " + (failures ? "FAIL" : "PASS");
+      if (failures) throw new Error("selftest failed");
+    }
+
+    function boot() {
+      if (SELFTEST_MODE) {
+        runSelfTest();
+        return;
+      }
+      if (!state.world.entities.length) seedWorld(state, true);
+      wire();
+      resize();
+      renderPanel();
+      note("New body-plan ready.");
+      requestAnimationFrame(frame);
+    }
+
+    try {
+      boot();
+    } catch (err) {
+      app.innerHTML = "<main class='selftest'><pre>Spore 2 could not start.\n\n" + String(err && err.message ? err.message : err).replace(/[<>&]/g, "") + "</pre></main>";
+      throw err;
+    }
+  })();
+  </script>
+  <script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
   }
-  edSelSlot=-1;drawEditor();
-}
-edcv.addEventListener('mousedown',e=>edPick(e.clientX,e.clientY));
-edcv.addEventListener('touchstart',e=>{e.preventDefault();const t=e.touches[0];edPick(t.clientX,t.clientY);},{passive:false});
-
-/* ============================ 9. MENUS / WIRING ========================== */
-let startDiet='herb';
-document.querySelectorAll('#dietPick .dietOpt').forEach(o=>o.onclick=()=>{
-  document.querySelectorAll('#dietPick .dietOpt').forEach(x=>x.classList.remove('sel'));
-  o.classList.add('sel');startDiet=o.dataset.diet;});
-el('playBtn').onclick=()=>{saved.diet=startDiet;persist();newGame(startDiet);el('start').classList.remove('on');};
-el('evolveBtn').onclick=openEditor;
-el('edDone').onclick=closeEditor;
-el('pauseBtn').onclick=togglePause;
-el('retryBtn').onclick=()=>{el('dead').classList.remove('on');newGame(saved.diet);};
-el('contBtn').onclick=()=>{el('win').classList.remove('on');if(S)S.mode='play';};
-el('winRestart').onclick=()=>{el('win').classList.remove('on');newGame(saved.diet);};
-
-function togglePause(){if(!S||S.mode!=='play')return;S.paused=!S.paused;
-  if(S.paused){if(!el('editor').classList.contains('on'))toast('⏸ Paused');}}
-function showDeath(){
-  el('deadStats').innerHTML=statRows([
-    ['Final size',Math.round(radiusOf(S.player.mass))],
-    ['DNA earned',Math.round(S.dnaEarned)],
-    ['Cells devoured',S.stats.kills],
-    ['Evolution',Math.round(S.progress*100)+'%'],
-  ]);
-  el('dead').classList.add('on');
-}
-function showWin(){
-  el('winStats').innerHTML=statRows([
-    ['Final size',Math.round(radiusOf(S.player.mass))],
-    ['DNA earned',Math.round(S.dnaEarned)],
-    ['Cells devoured',S.stats.kills],
-  ]);
-  el('win').classList.add('on');
-}
-function statRows(rows){return rows.map(r=>`<div class="statline"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');}
-function refreshBest(){const b=saved.best;
-  el('bestLbl').textContent=b.size>0?`size ${b.size} · ${b.dna} DNA${b.won?' · 🧠':''}`:'—';}
-
-/* ============================ 10. MAIN LOOP ============================== */
-// fixed-timestep accumulator: deterministic sim, dt clamped, catch-up capped (§2)
-let lastT=0, acc=0;
-function frame(ts){
-  requestAnimationFrame(frame);                       // re-arm first (§2)
-  if(!lastT)lastT=ts;
-  let dt=(ts-lastT)/1000; lastT=ts;
-  if(dt>0.25)dt=0.25;                                  // backgrounded tab → huge dt
-  if(S && S.mode!=='dead'){
-    if(!S.paused){
-      acc+=dt;
-      let n=0;
-      while(acc>=STEP && n<8){update();acc-=STEP;n++;} // cap catch-up
-      if(acc>STEP*8)acc=0;                             // hopelessly behind → drop
-    } else acc=0;
-  }
-  if(S) render();
-}
-
-/* ============================ 11. SELF-TEST ============================= */
-// zero-dependency smoke test of the model's happy path; ?test in URL runs it (§11)
-function selfTest(){
-  TESTING=true;
-  let fails=0; const check=(c,n)=>{console.log((c?'PASS':'FAIL')+': '+n);if(!c)fails++;};
-  newGame('herb');
-  const p=S.player;
-  check(PS.diet==='herb','herbivore starts as herbivore');
-  check(radiusOf(10)>0,'radius positive');
-  // eating a plant grows mass + dna for herbivore
-  const m0=p.mass,d0=S.dnaEarned;
-  S.food=[{x:p.x,y:p.y,type:'plant',r:4.5,val:2,dna:1.6,t:0}];
-  collisions();
-  check(p.mass>m0,'herbivore eats plant → mass up');
-  check(S.dnaEarned>d0,'eating yields DNA');
-  // herbivore cannot eat meat
-  const m1=p.mass;S.food=[{x:p.x,y:p.y,type:'meat',r:5.5,val:3,dna:2.4,t:0}];collisions();
-  check(p.mass===m1,'herbivore ignores meat');
-  // buying a carnivore jaw flips diet
-  p.dna=100;pickPart('m_carn');check(PS.diet==='carn','jaw → carnivore');
-  // attack part deals damage to a creature
-  syncPlayer();p.slots[0]='spike';syncPlayer();
-  const c={x:p.x+5,y:p.y,vx:0,vy:0,ang:0,mass:6,hp:50,maxHp:50,diet:'herb',aggressive:false,spiked:false,hue:1,dmg:3,armor:0,hitCd:0,flash:0,wander:0,wanderT:0,poison:0,poisonT:0,slots:[]};
-  S.creatures=[c];p.hitCd=0;collisions();
-  check(c.hp<50,'spike damages creature on contact');
-  // killing drops meat
-  c.hp=-1;const f0=S.food.length;killCreature(0);check(S.food.length>f0,'death drops meat chunks');
-  // progress + win threshold
-  S.dnaEarned=EVO_TARGET; S.food=[{x:p.x,y:p.y,type:'meat',r:5.5,val:3,dna:2.4,t:0}];collisions();
-  check(S.mode==='win'||S.progress>=1,'hitting EVO_TARGET wins');
-  console.log(fails?('SELF-TEST FAILED ('+fails+')'):'SELF-TEST PASSED');
-  TESTING=false; S=null;          // leave no test game running; menu state restored
-  return fails;
-}
-
-/* ============================ 12. BOOT ================================== */
-function boot(){
-  resize(); refreshBest();
-  if(location.search.indexOf('test')>=0){ if(selfTest()===0)document.title='✓ tests pass'; }
-  // a neutral first frame even before play (valid first frame, §6)
-  S=null;
-  requestAnimationFrame(frame);
-}
-try{ boot(); }catch(e){ document.body.innerHTML='<div style="padding:40px;color:#dff3ef;font-family:system-ui">Spore 2 failed to start: '+e.message+'</div>'; }
-</script>
-<!-- resume-reload: silently reload to newest deploy on app resume (local-webapp) -->
-<script>
-(function(){
-  var BUILD="20260613232926";
-  if(BUILD.indexOf("APP_BUILD")>-1) return;
-  var busy=false;
-  function check(){
-    if(busy||document.visibilityState!=="visible"||!navigator.onLine) return;
-    busy=true;
-    fetch("./?_au="+Date.now(),{cache:"no-store"})
-      .then(function(r){ return r.ok? r.text():null; })
-      .then(function(t){
-        if(t){ var m=t.match(/var BUILD="([^"]+)"/);
-          if(m && m[1]!==BUILD && m[1].indexOf("APP_BUILD")<0){ location.reload(); return; } }
-        busy=false;
-      })
-      .catch(function(){ busy=false; });
-  }
-  document.addEventListener("visibilitychange",check);
-  window.addEventListener("pageshow",check);
-  window.addEventListener("focus",check);
-})();
-</script>
+  </script>
+  <script>
+  (function(){
+    var BUILD="20260615215044";
+    if(BUILD.indexOf("APP_BUILD")>-1) return;
+    var busy=false;
+    function check(){
+      if(busy||document.visibilityState!=="visible"||!navigator.onLine) return;
+      busy=true;
+      fetch("./?_au="+Date.now(),{cache:"no-store"})
+        .then(function(r){ return r.ok? r.text():null; })
+        .then(function(t){
+          if(t){ var m=t.match(/var BUILD = "([^"]+)"/) || t.match(/var BUILD="([^"]+)"/);
+            if(m && m[1]!==BUILD && m[1].indexOf("APP_BUILD")<0){ location.reload(); return; } }
+          busy=false;
+        })
+        .catch(function(){ busy=false; });
+    }
+    document.addEventListener("visibilitychange",check);
+    window.addEventListener("pageshow",check);
+    window.addEventListener("focus",check);
+  })();
+  </script>
 </body>
 </html>
